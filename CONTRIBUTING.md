@@ -33,6 +33,17 @@ The [coverage configuration](.coveragerc) measures statements and branches in th
 python -c "import json, sys; sys.exit(0 if json.load(open('coverage.json', encoding='utf-8'))['totals']['percent_covered'] >= 95 else 1)"
 ```
 
+## Update the changelog
+
+Add a short bullet under [Unreleased in CHANGELOG.md](CHANGELOG.md#unreleased) when your pull request changes something users will notice. Examples include new CLI options, changes to accepted CSV input, fixes that affect validation results, and changes to exit codes or Python requirements. Describe what changed from the user's perspective. Internal refactoring, test-only changes, and CI maintenance can usually skip an entry.
+
+### Prepare a release
+
+1. In `CHANGELOG.md`, add a versioned heading directly below **Unreleased**. Match the existing format. For example, use `## [v1.2.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.2.0) · YYYY-MM-DD`, replacing the example version and date with the tag and planned release date.
+2. Move the entries included in the release under the new heading. Keep **Unreleased** at the top for future entries and leave any changes excluded from the release there.
+3. Open a pull request for the changelog update and merge it into `main` after the required checks pass.
+4. Tag the commit on `main` that contains the new section. Publish the GitHub release with the matching tag and use the versioned entries as the basis for the release notes.
+
 ## Merge requirements
 
 Open a pull request targeting `main`. Both jobs in the [Tests workflow](.github/workflows/tests.yml) must pass before the PR can merge.
