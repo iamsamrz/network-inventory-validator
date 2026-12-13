@@ -43,3 +43,13 @@ Open a pull request targeting `main`. Both jobs in the [Tests workflow](.github/
 | `test (3.14, ubuntu-24.04)` | The full CLI test suite on Python 3.14 and at least 95% combined statement and branch coverage. |
 
 If coverage fails, open the Python 3.14 job summary or download the `coverage` artifact from the workflow run to find what the tests missed.
+
+## Enable auto-merge
+
+1. Open a pull request targeting `main`.
+2. In the merge box, choose **Enable auto-merge** while the required checks are pending. You need write access to the repository.
+3. Choose a merge method and confirm. GitHub merges the pull request automatically once both required test jobs pass, including the 95% coverage check.
+
+After the merge, GitHub automatically deletes the pull request’s source branch if it’s eligible for deletion under the repository’s branch rules. The merged pull request stays available in GitHub.
+
+[GitHub Docs on auto-merge](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request)
