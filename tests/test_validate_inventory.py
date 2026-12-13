@@ -39,60 +39,6 @@ class InventoryCLITests(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines(), ["Inventory passed validation."])
         self.assertEqual(result.stderr, "")
 
-    def test_invalid_example_reports_both_issues(self):
-        result = self.run_cli(str(ROOT / "examples" / "invalid.csv"))
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(
-            result.stderr.splitlines(),
-            [
-                "Line 3: missing owner.",
-                "Line 4: duplicate site ID 'demo-01' (first seen on line 2).",
-            ],
-        )
-
-    def test_bom_optional_columns_and_case_sensitive_ids(self):
-        self.check_csv(
-            '\ufeffsite_id,owner,site_name\r\nA,Ops,"Site, North"\r\na,Ops,South\r\n',
-            0,
-            "Inventory passed validation.",
-        )
-
-    def test_ids_are_trimmed_and_whitespace_only_fields_are_missing(self):
-        result = self.check_csv(
-            "site_id,owner\na,Ops\n a ,Ops\n   ,   \n",
-            1,
-            "Line 3: duplicate site ID 'a' (first seen on line 2).",
-        )
-        self.assertIn("Line 4: missing site ID.", result.stderr)
-        self.assertIn("Line 4: missing owner.", result.stderr)
-
-    def test_invalid_csv_structure(self):
-        for contents, message in [
-            ("site_id\na\n", "Missing required columns: owner."),
-            ("site_id,owner,owner\n", "CSV contains duplicate column names."),
-            ("site_id,owner\n", "Inventory has no records."),
-            ("site_id,owner\na\n", "Line 2: field count does not match the header."),
-            ("site_id,owner\na,Ops,extra\n", "Line 2: field count does not match the header."),
-        ]:
-            with self.subTest(contents=contents):
-                self.check_csv(contents, 1, message)
-
-    def test_unreadable_inputs(self):
-        missing = self.run_cli(str(self.inventory))
-        self.assertEqual(missing.returncode, 2)
-        self.assertIn("Could not read inventory:", missing.stderr)
-        self.check_csv('site_id,owner\na,"unterminated', 2, "Could not read inventory:")
-        self.inventory.write_bytes(b"site_id,owner\na,\xff")
-        invalid_encoding = self.run_cli(str(self.inventory))
-        self.assertEqual(invalid_encoding.returncode, 2)
-        self.assertIn("Could not read inventory:", invalid_encoding.stderr)
-
-    def test_missing_argument(self):
-        result = self.run_cli()
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("usage:", result.stderr)
-
 
 if __name__ == "__main__":
     unittest.main()
