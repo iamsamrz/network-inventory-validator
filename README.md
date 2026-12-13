@@ -40,3 +40,7 @@ python3 -m unittest discover -s tests -v
 GitHub Actions runs the suite on Python 3.9 and 3.14 for pushes and pull requests.
 
 The Python 3.14 job measures branch coverage for the validator, including CLI subprocesses. Find the detailed report in each workflow run’s summary or download its `coverage` artifact. The badge tracks the most recent report published from `main`.
+
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for local tests, coverage, and the checks required before merging into `main`.
