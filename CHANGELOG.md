@@ -1,0 +1,12 @@
+# Changelog
+
+## [v1.1.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.1.0) · 2026-12-13
+
+- Added `--baseline` to compare two validated inventory exports and report added sites, removed sites, and ownership changes.
+- Added a fictional proposed inventory and tests for the comparison. Single-file validation continues to work as before.
+
+## [v1.0.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.0.0) · 2026-12-13
+
+- Released a dependency-free Python 3.9+ CLI that checks CSV inventories for duplicate site IDs, missing required values, and malformed rows.
+- Included valid and invalid sample inventories and automated CLI tests on Python 3.9 and 3.14.
+- Published the project under the MIT License.
