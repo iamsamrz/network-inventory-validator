@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+<!-- Add user-facing changes here. -->
+
 ## [v1.1.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.1.0) · 2026-12-13
 
 - Added `--baseline` to compare two validated inventory exports and report added sites, removed sites, and ownership changes.
