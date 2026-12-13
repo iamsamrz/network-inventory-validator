@@ -6,17 +6,18 @@ import sys
 from pathlib import Path
 
 
-def validate(path: Path) -> list[str]:
+def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
+    owners = {}
     issues = []
     first_seen = {}
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source, strict=True)
         headers = reader.fieldnames or []
         if len(headers) != len(set(headers)):
-            return ["CSV contains duplicate column names."]
+            return owners, ["CSV contains duplicate column names."]
         missing = {"site_id", "owner"} - set(headers)
         if missing:
-            return [f"Missing required columns: {', '.join(sorted(missing))}."]
+            return owners, [f"Missing required columns: {', '.join(sorted(missing))}."]
         found_record = False
         for row in reader:
             found_record = True
@@ -35,21 +36,49 @@ def validate(path: Path) -> list[str]:
             else:
                 first_seen[site_id] = line
 
-            if not row["owner"].strip():
+            owner = row["owner"].strip()
+            if site_id:
+                owners[site_id] = owner
+            if not owner:
                 issues.append(f"Line {line}: missing owner.")
 
     if not found_record:
         issues.append("Inventory has no records.")
-    return issues
+    return owners, issues
+
+
+def validate(path: Path) -> list[str]:
+    return read_inventory(path)[1]
+
+
+def describe_changes(baseline: dict[str, str], proposed: dict[str, str]) -> list[str]:
+    changes = []
+    for site in sorted(proposed.keys() - baseline.keys()):
+        changes.append(f"Added {site!r} (owner: {proposed[site]!r})")
+    for site in sorted(baseline.keys() - proposed.keys()):
+        changes.append(f"Removed {site!r} (previous owner: {baseline[site]!r})")
+    for site in sorted(baseline.keys() & proposed.keys()):
+        if baseline[site] != proposed[site]:
+            changes.append(f"Owner changed for {site!r}: {baseline[site]!r} -> {proposed[site]!r}")
+    return changes
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path, help="Path to a UTF-8 CSV file")
+    parser.add_argument("--baseline", type=Path, help="Compare with a previous CSV inventory")
     args = parser.parse_args()
 
     try:
-        issues = validate(args.inventory)
+        if args.baseline is None:
+            issues = validate(args.inventory)
+        else:
+            proposed, issues = read_inventory(args.inventory)
+            baseline, baseline_issues = read_inventory(args.baseline)
+            issues = [
+                *(f"Proposed inventory: {issue}" for issue in issues),
+                *(f"Baseline inventory: {issue}" for issue in baseline_issues),
+            ]
     except (OSError, UnicodeError, csv.Error) as error:
         print(f"Could not read inventory: {error}", file=sys.stderr)
         return 2
@@ -57,7 +86,11 @@ def main() -> int:
     if issues:
         print("\n".join(issues), file=sys.stderr)
         return 1
-    print("Inventory passed validation.")
+    if args.baseline is None:
+        print("Inventory passed validation.")
+    else:
+        changes = describe_changes(baseline, proposed)
+        print("\n".join(changes) if changes else "No site or owner changes.")
     return 0
 
 
