@@ -4,6 +4,8 @@
 
 A Python command-line tool that checks a site inventory before it goes to network operations. It catches duplicate site IDs, missing owners, and malformed rows in CSV exports.
 
+See the [changelog](CHANGELOG.md) for changes by release.
+
 ## Quick start
 
 Requires Python 3.9 or later. There are no third-party dependencies.
