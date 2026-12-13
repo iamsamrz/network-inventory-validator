@@ -4,6 +4,12 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.2.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.2.0) · 2026-12-13
+
+- Added a changelog linked from the README so users can find changes by release.
+- Documented how contributors record user-facing changes and how maintainers prepare a versioned changelog section.
+- Automated GitHub release publishing from version tags using the matching changelog section.
+
 ## [v1.1.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.1.0) · 2026-12-13
 
 - Added `--baseline` to compare two validated inventory exports and report added sites, removed sites, and ownership changes.
