@@ -88,6 +88,42 @@ class InventoryCLITests(unittest.TestCase):
         self.assertEqual(invalid_encoding.returncode, 2)
         self.assertIn("Could not read inventory:", invalid_encoding.stderr)
 
+    def test_baseline_reports_added_removed_and_reassigned_sites(self):
+        result = self.run_cli(
+            str(ROOT / "examples" / "proposed.csv"), "--baseline",
+            str(ROOT / "examples" / "valid.csv"),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added 'demo-03' (owner: 'Network Operations')",
+            "Removed 'demo-02' (previous owner: 'Field Engineering')",
+            "Owner changed for 'demo-01': 'Network Operations' -> 'Field Engineering'",
+        ])
+
+    def test_baseline_ignores_optional_fields_and_owner_whitespace(self):
+        self.inventory.write_text(
+            "site_id,owner\ndemo-02, Field Engineering \ndemo-01, Network Operations \n",
+            encoding="utf-8",
+        )
+        result = self.run_cli(
+            str(self.inventory), "--baseline", str(ROOT / "examples" / "valid.csv")
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "No site or owner changes.")
+
+    def test_comparison_rejects_invalid_inputs_without_reporting_changes(self):
+        valid = str(ROOT / "examples" / "valid.csv")
+        invalid = str(ROOT / "examples" / "invalid.csv")
+        for proposed, baseline, label in [
+            (invalid, valid, "Proposed inventory"),
+            (valid, invalid, "Baseline inventory"),
+        ]:
+            with self.subTest(label=label):
+                result = self.run_cli(proposed, "--baseline", baseline)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(f"{label}: Line 3: missing owner.", result.stderr)
+
     def test_missing_argument(self):
         result = self.run_cli()
         self.assertEqual(result.returncode, 2)
