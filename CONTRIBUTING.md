@@ -42,7 +42,14 @@ Add a short bullet under [Unreleased in CHANGELOG.md](CHANGELOG.md#unreleased) w
 1. In `CHANGELOG.md`, add a versioned heading directly below **Unreleased**. Match the existing format. For example, use `## [v1.2.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.2.0) · YYYY-MM-DD`, replacing the example version and date with the tag and planned release date.
 2. Move the entries included in the release under the new heading. Keep **Unreleased** at the top for future entries and leave any changes excluded from the release there.
 3. Open a pull request for the changelog update and merge it into `main` after the required checks pass.
-4. Tag the commit on `main` that contains the new section. Publish the GitHub release with the matching tag and use the versioned entries as the basis for the release notes.
+4. Tag the commit on `main` that contains the new section and push the tag. For example, after pulling the merged release commit:
+
+   ```sh
+   git tag v1.2.0 <release-commit-sha>
+   git push origin refs/tags/v1.2.0
+   ```
+
+   Replace the example tag and commit with the version and commit you plan to release. The [Publish release workflow](.github/workflows/release.yml) reads the matching dated section from the tagged commit and publishes its contents as the GitHub release notes. A missing, duplicate, or empty section fails the workflow before a release is created. Existing releases are kept as published.
 
 ## Merge requirements
 
