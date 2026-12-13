@@ -39,7 +39,7 @@ python3 -m unittest discover -s tests -v
 
 The [Tests workflow](.github/workflows/tests.yml) runs the suite on Python 3.9 and 3.14 for pushes and pull requests.
 
-The Python 3.14 job measures branch coverage for the validator, including CLI subprocesses. Find the detailed report in each workflow run’s summary or download its `coverage` artifact. The badge tracks the most recent report published from `main`.
+The Python 3.14 job measures branch coverage for the validator, including CLI subprocesses. Find the detailed report in each workflow run’s summary or download its `coverage` artifact. The coverage badge shows the most recent successful report from `main`.
 
 ## Contributing
 
