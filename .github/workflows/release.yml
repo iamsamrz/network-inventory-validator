@@ -1,0 +1,78 @@
+name: Publish release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Extract release notes
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+          if not re.fullmatch(version, tag):
+              raise SystemExit(f"Expected a stable version tag vMAJOR.MINOR.PATCH, got {tag!r}.")
+
+          heading = re.compile(r"^ {0,3}##[ \t]+(?P<title>.+)$")
+          release = re.compile(
+              rf"^\[{re.escape(tag)}\]\([^)]+\) · [0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}[ \t]*$"
+          )
+          sections = []
+          current = None
+          fence = None
+          for line in Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines():
+              marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+              if marker:
+                  run, remainder = marker.groups()
+                  if fence is None:
+                      fence = run
+                  elif run[0] == fence[0] and len(run) >= len(fence) and not remainder.strip():
+                      fence = None
+              match = heading.match(line) if fence is None and marker is None else None
+              if match:
+                  current = [] if release.fullmatch(match["title"]) else None
+                  if current is not None:
+                      sections.append(current)
+              elif current is not None:
+                  current.append(line)
+
+          if len(sections) != 1:
+              raise SystemExit(f"Expected exactly one changelog heading for {tag}; found {len(sections)}.")
+          notes = "\n".join(sections[0]).strip()
+          if not re.sub(r"<!--.*?-->", "", notes, flags=re.DOTALL).strip():
+              raise SystemExit(f"The changelog section for {tag} is empty.")
+          (Path(os.environ["RUNNER_TEMP"]) / "release-notes.md").write_text(
+              notes + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Network Inventory Validator $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
