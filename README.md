@@ -15,6 +15,18 @@ python3 validate_inventory.py examples/invalid.csv
 
 The second command reports the missing owner on line 3 and the duplicate site ID on line 4. Both sample inventories use fictional sites.
 
+## Compare handover inventories
+
+Compare a proposed export with a baseline to see which sites were added, removed, or reassigned to another owner. Both files must pass validation before the tool reports any changes.
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv
+```
+
+The fictional example shows one addition, one removal, and one ownership change. Comparison uses only site IDs and owners. A valid comparison exits with code `0` even when it finds changes.
+
+The emphasis on maintaining an accurate OT inventory draws on [NIST SP 800-82 Rev. 3, Guide to Operational Technology Security](https://csrc.nist.gov/pubs/sp/800/82/r3/final).
+
 ## CSV format
 
 Use a UTF-8 CSV with a header row containing `site_id` and `owner`. Optional columns such as `site_name` are accepted. Site IDs are compared case-sensitively after trimming surrounding whitespace. Each record must have the same number of fields as the header.
