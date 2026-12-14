@@ -39,6 +39,57 @@ This example exits with code `3` because the fictional snapshots differ.
 
 The emphasis on maintaining an accurate OT inventory draws on [NIST SP 800-82 Rev. 3, Guide to Operational Technology Security](https://csrc.nist.gov/pubs/sp/800/82/r3/final).
 
+### Detect drift in GitHub Actions
+
+Save this workflow as `.github/workflows/inventory-drift.yml` in the repository
+that contains your CSV files. Replace `inventory/baseline.csv` and
+`inventory/proposed.csv` with the paths to your snapshots.
+
+```yaml
+name: Check inventory drift
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the inventories
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check out Network Inventory Validator
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: iamsamrz/network-inventory-validator
+          ref: ff9e5e37a512283adaa3b88070ba67edb67079df # v1.3.0
+          path: .inventory-validator
+          persist-credentials: false
+
+      - name: Compare the snapshots
+        run: |
+          python3 .inventory-validator/validate_inventory.py \
+            inventory/proposed.csv --baseline inventory/baseline.csv \
+            --fail-on-change > handover-report.txt 2>&1
+
+      - name: Upload the handover report
+        if: ${{ always() && hashFiles('handover-report.txt') != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
+        with:
+          name: handover-report
+          path: handover-report.txt
+```
+
+Matching inventories pass. A valid comparison with changes fails the check
+with exit code `3`. Input errors fail with code `1` or `2`. Download
+`handover-report` from the workflow run to see the changes or diagnostics.
+
 ## CSV format
 
 Use a UTF-8 CSV with a header row containing `site_id` and `owner`. Optional columns such as `site_name` are accepted. Site IDs are compared case-sensitively after trimming surrounding whitespace. Each record must have the same number of fields as the header.
