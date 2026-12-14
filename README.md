@@ -104,6 +104,46 @@ python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.cs
 The example exits with code `0` and reports three expected changes. Drafting
 requires `--baseline` and runs separately from the two comparison gates.
 
+### Use the reusable handover action
+
+Save this as `.github/workflows/handover-approvals.yml` in the repository
+that contains your inventories and reviewed approval JSON. Adjust the three
+paths to match your repository. The example uses an Ubuntu runner with
+`python3` and `jq`.
+
+```yaml
+name: Check handover approvals
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the inventories
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Verify handover approvals
+        uses: iamsamrz/network-inventory-validator@17d267f1046ba4ddba45841cce8a0d4d5d2feac0
+        with:
+          baseline: inventory/baseline.csv
+          proposed: inventory/proposed.csv
+          expected-changes: inventory/expected-changes.json
+```
+
+The action shows expected, unexpected, and missing counts in the job
+summary. An unexpected or missing change fails the step with exit code
+`3`. The `handover-report` artifact contains the full JSON report even
+when the approval check fails. Set `artifact-name` to a distinct value if
+the same run checks several inventory pairs.
+
 ### Verify approvals in GitHub Actions
 
 Save this workflow as `.github/workflows/inventory-drift.yml` in the repository
