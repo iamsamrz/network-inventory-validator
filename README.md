@@ -79,6 +79,31 @@ with `3`. Invalid inventories exit with `1`, and an unreadable or invalid
 approval file exits with `2`. Choose either `--expected-changes` or
 `--fail-on-change` for a given comparison.
 
+### Draft an approval file
+
+Use `--draft-expected-changes` to generate approval JSON from two valid
+snapshots. It always writes JSON to standard output, with empty arrays for
+change types that did not occur. Invalid inventory rows exit with code `1`,
+and unreadable files or malformed CSV exit with code `2`. Diagnostics go to
+standard error so a failed comparison produces no draft JSON.
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --draft-expected-changes > expected-changes.draft.json
+```
+
+Review the draft against the handover plan before saving it as an approval
+file. To test the fictional example, pass the generated file straight to the
+approval check:
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --expected-changes expected-changes.draft.json --format json
+```
+
+The example exits with code `0` and reports three expected changes. Drafting
+requires `--baseline` and runs separately from the two comparison gates.
+
 ### Verify approvals in GitHub Actions
 
 Save this workflow as `.github/workflows/inventory-drift.yml` in the repository

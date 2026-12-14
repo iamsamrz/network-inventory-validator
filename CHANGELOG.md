@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Added `--draft-expected-changes` to generate reviewable approval JSON from two valid inventory snapshots.
+
 ## [v1.5.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.5.0) · 2026-12-14
 
 - Added `--expected-changes FILE` to check additions, removals, and owner transfers against an approval file.

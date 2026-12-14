@@ -159,14 +159,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path, help="Path to a UTF-8 CSV file")
     parser.add_argument("--baseline", type=Path, help="Compare with a previous CSV inventory")
-    gate = parser.add_mutually_exclusive_group()
-    gate.add_argument(
+    comparison_mode = parser.add_mutually_exclusive_group()
+    comparison_mode.add_argument(
         "--fail-on-change", action="store_true",
         help="Exit with status 3 if the baseline comparison finds changes",
     )
-    gate.add_argument(
+    comparison_mode.add_argument(
         "--expected-changes", type=Path, metavar="FILE",
         help="Exit with status 3 if the comparison differs from this approval JSON",
+    )
+    comparison_mode.add_argument(
+        "--draft-expected-changes", action="store_true",
+        help="Write a draft approval JSON file to standard output",
     )
     parser.add_argument(
         "--format", choices=("text", "json"), default="text",
@@ -178,6 +182,10 @@ def main() -> int:
             parser.error("--fail-on-change requires --baseline")
         if args.expected_changes is not None:
             parser.error("--expected-changes requires --baseline")
+        if args.draft_expected_changes:
+            parser.error("--draft-expected-changes requires --baseline")
+
+    diagnostic_format = "text" if args.draft_expected_changes else args.format
 
     try:
         if args.baseline is None:
@@ -190,10 +198,10 @@ def main() -> int:
                 *(f"Baseline inventory: {issue}" for issue in baseline_issues),
             ]
     except (OSError, UnicodeError, csv.Error) as error:
-        return report_error(f"Could not read inventory: {error}", args.format)
+        return report_error(f"Could not read inventory: {error}", diagnostic_format)
 
     if issues:
-        if args.format == "json":
+        if diagnostic_format == "json":
             print(json.dumps({"status": "invalid", "issues": issues}))
         else:
             print("\n".join(issues), file=sys.stderr)
@@ -203,6 +211,10 @@ def main() -> int:
             print(json.dumps({"status": "valid", "issues": []}))
         else:
             print("Inventory passed validation.")
+        return 0
+
+    if args.draft_expected_changes:
+        print(json.dumps(compare_inventories(baseline, proposed), indent=2))
         return 0
 
     if args.expected_changes is not None:

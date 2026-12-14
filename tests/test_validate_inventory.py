@@ -286,6 +286,58 @@ class InventoryCLITests(unittest.TestCase):
         conflicting = self.run_cli(snapshot, "--baseline", snapshot, "--fail-on-change", *options)
         self.assertEqual(conflicting.returncode, 2)
 
+    def test_draft_expected_changes_round_trips_through_approval_check(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        proposed = str(ROOT / "examples" / "proposed.csv")
+        example = json.loads((ROOT / "examples" / "expected-changes.json").read_text())
+        for snapshot, expected in [
+            (proposed, example),
+            (baseline, {kind: [] for kind in example}),
+        ]:
+            with self.subTest(snapshot=snapshot):
+                options = [snapshot, "--baseline", baseline]
+                draft = self.run_cli(*options, "--draft-expected-changes")
+                self.assertEqual(draft.returncode, 0, draft.stderr)
+                self.assertEqual(draft.stderr, "")
+                self.assertEqual(json.loads(draft.stdout), expected)
+
+                self.inventory.write_text(draft.stdout, encoding="utf-8")
+                check = self.run_cli(
+                    *options, "--expected-changes", str(self.inventory), "--format", "json",
+                )
+                self.assertEqual(check.returncode, 0, check.stderr)
+                approval = json.loads(check.stdout)["approval"]
+                self.assertEqual(approval["expected"], expected)
+                self.assertFalse(any(approval["unexpected"].values()))
+                self.assertFalse(any(approval["missing"].values()))
+
+    def test_draft_errors_keep_standard_output_empty(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        invalid = str(ROOT / "examples" / "invalid.csv")
+        for proposed, previous, code, diagnostic in [
+            (invalid, baseline, 1, "Proposed inventory:"),
+            (baseline, invalid, 1, "Baseline inventory:"),
+            (str(self.inventory), baseline, 2, "Could not read inventory:"),
+        ]:
+            with self.subTest(proposed=proposed, baseline=previous):
+                result = self.run_cli(proposed, "--baseline", previous,
+                                      "--draft-expected-changes", "--format", "json")
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(diagnostic, result.stderr)
+
+    def test_draft_expected_changes_rejects_incompatible_usage(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        draft = [baseline, "--draft-expected-changes"]
+        result = self.run_cli(*draft)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--draft-expected-changes requires --baseline", result.stderr)
+        for gate in [["--fail-on-change"], ["--expected-changes", str(self.inventory)]]:
+            with self.subTest(gate=gate):
+                result = self.run_cli(*draft, "--baseline", baseline, *gate)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("not allowed with argument", result.stderr)
+
     def test_missing_argument(self):
         result = self.run_cli()
         self.assertEqual(result.returncode, 2)
