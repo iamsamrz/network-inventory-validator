@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Added a reusable GitHub Actions composite action that checks reviewed handover changes, summarizes the results, and uploads the JSON report.
+
 ## [v1.6.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.6.0) · 2026-12-14
 
 - Added `--draft-expected-changes` to compare two valid snapshots and write approval-file JSON to standard output. Invalid inputs produce diagnostics on standard error.

@@ -1,0 +1,71 @@
+name: Network Inventory Handover Check
+description: Verify two inventory snapshots against reviewed changes and upload a JSON report.
+
+inputs:
+  baseline:
+    description: Path to the baseline CSV in the caller's workspace.
+    required: true
+  proposed:
+    description: Path to the proposed CSV in the caller's workspace.
+    required: true
+  expected-changes:
+    description: Path to the reviewed approval JSON in the caller's workspace.
+    required: true
+  artifact-name:
+    description: Report artifact name. Use distinct names for multiple checks in one run.
+    default: handover-report
+
+runs:
+  using: composite
+  steps:
+    - name: Compare the snapshots
+      id: compare
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        VALIDATOR_DIR: ${{ github.action_path }}
+        BASELINE: ${{ inputs.baseline }}
+        PROPOSED: ${{ inputs.proposed }}
+        EXPECTED_CHANGES: ${{ inputs.expected-changes }}
+      run: |
+        if [[ -z "$BASELINE" || -z "$PROPOSED" || -z "$EXPECTED_CHANGES" ]]; then
+          echo "::error::The baseline, proposed, and expected-changes inputs are required."
+          exit 2
+        fi
+
+        report_dir=$(mktemp -d "$RUNNER_TEMP/inventory-handover.XXXXXX")
+        report="$report_dir/handover-report.json"
+        status=0
+        python3 "$VALIDATOR_DIR/validate_inventory.py" \
+          --baseline="$BASELINE" --expected-changes="$EXPECTED_CHANGES" \
+          --format json -- "$PROPOSED" > "$report" || status=$?
+
+        if [[ -s "$report" ]]; then
+          printf 'report-path=%s\n' "$report" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$status"
+
+    - name: Summarize the approval check
+      if: ${{ !cancelled() && steps.compare.outputs.report-path != '' }}
+      shell: bash
+      env:
+        HANDOVER_REPORT: ${{ steps.compare.outputs.report-path }}
+      run: |
+        jq -r '
+          if has("approval") then
+            .approval as $a |
+            "Expected changes: \($a.expected | map(length) | add)",
+            "Unexpected changes: \($a.unexpected | map(length) | add)",
+            "Missing changes: \($a.missing | map(length) | add)"
+          else
+            "Comparison status: \(.status)"
+          end
+        ' "$HANDOVER_REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload the handover report
+      if: ${{ !cancelled() && steps.compare.outputs.report-path != '' }}
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.compare.outputs.report-path }}
+        if-no-files-found: error
