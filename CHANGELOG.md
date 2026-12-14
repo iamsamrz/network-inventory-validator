@@ -4,7 +4,26 @@
 
 <!-- Add user-facing changes here. -->
 
-- Added `--draft-expected-changes` to generate reviewable approval JSON from two valid inventory snapshots.
+## [v1.6.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.6.0) · 2026-12-14
+
+- Added `--draft-expected-changes` to compare two valid snapshots and write approval-file JSON to standard output. Invalid inputs produce diagnostics on standard error.
+- The generated file contains `added`, `removed`, and `owner_changed` arrays and can be passed directly to `--expected-changes` after review.
+
+Generate a draft with the fictional snapshots:
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --draft-expected-changes > expected-changes.draft.json
+```
+
+Review the draft against the handover plan. Then verify the proposed inventory using that file:
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --expected-changes expected-changes.draft.json --format json
+```
+
+The example reports three expected changes, zero unexpected changes, and zero missing changes. It exits with code `0`.
 
 ## [v1.5.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.5.0) · 2026-12-14
 
