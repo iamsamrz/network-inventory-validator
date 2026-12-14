@@ -228,6 +228,44 @@ Pass the path to your own export to run the same checks locally.
 python3 validate_inventory.py path/to/inventory.csv
 ```
 
+## Use in automation
+
+Run the comparison before handing an inventory to operations. A successful
+run writes the changes to standard output and exits with code `0`, even when
+it finds additions, removals, or owner changes. Validation and file-reading
+errors go to standard error. When row validation fails, the diagnostic
+identifies which snapshot needs attention.
+
+[examples/handover-check.sh](examples/handover-check.sh) wraps the
+comparison for CI. It takes the proposed snapshot, the baseline, and a report
+path, and defaults to the fictional snapshots in `examples/`.
+
+```sh
+sh examples/handover-check.sh
+```
+
+This prints the three changes and exits with code `0`. Pass an invalid
+snapshot to see a failure:
+
+```sh
+sh examples/handover-check.sh examples/invalid.csv examples/valid.csv
+echo "exit code: $?"
+```
+
+The validator reports the two invalid rows in the proposed inventory and
+exits with code `1`. The script exits with the same code, so a CI job fails
+at this step. Use the exit-code table above to tell the failures apart.
+
+To run the check in GitHub Actions, add this step after checking out the
+repository:
+
+```yaml
+- name: Compare handover inventories
+  run: sh examples/handover-check.sh inventory/proposed.csv inventory/baseline.csv
+```
+
+Replace the two paths with your own snapshots.
+
 ## Run the tests
 
 ```sh

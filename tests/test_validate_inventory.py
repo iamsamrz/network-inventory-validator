@@ -343,6 +343,32 @@ class InventoryCLITests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage:", result.stderr)
 
+    def run_handover_check(self, *paths):
+        report = self.inventory.with_name("handover-report.txt")
+        return subprocess.run(
+            ["sh", str(ROOT / "examples" / "handover-check.sh"), *paths, str(report)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+
+    def test_handover_check_prints_example_changes(self):
+        result = self.run_handover_check(
+            str(ROOT / "examples" / "proposed.csv"), str(ROOT / "examples" / "valid.csv")
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.splitlines()), 3)
+        self.assertEqual(result.stderr, "")
+
+    def test_handover_check_preserves_validation_exit_status(self):
+        result = self.run_handover_check(
+            str(ROOT / "examples" / "invalid.csv"), str(ROOT / "examples" / "valid.csv")
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Proposed inventory: Line 3: missing owner.", result.stderr)
+        self.assertIn("failed with exit code 1", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
