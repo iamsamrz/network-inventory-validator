@@ -84,7 +84,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: iamsamrz/network-inventory-validator
-          ref: main
+          ref: 914d5ac3c376d22d9b398a41bd8ea336faf9f3b0 # v1.4.0
           path: .inventory-validator
           persist-credentials: false
 
@@ -106,8 +106,7 @@ Matching inventories pass. A valid comparison with changes fails the check
 with exit code `3`. Input errors fail with code `1` or `2`. Download
 `handover-report` from the workflow run to get the JSON file. For example,
 `jq '.changes.added | length' handover-report.json` counts newly added sites
-in a comparison report. The example checks out `main` because JSON output is
-currently unreleased.
+in a comparison report. The workflow pins the validator to the v1.4.0 release commit.
 
 ## CSV format
 
