@@ -51,6 +51,22 @@ class InventoryCLITests(unittest.TestCase):
             ],
         )
 
+    def test_mixed_row_errors_are_reported_in_one_run(self):
+        result = self.check_csv(
+            "site_id,owner\na,Operations\nb,Operations,extra\na,\n,Engineering\n",
+            1,
+            "Line 3: field count does not match the header.",
+        )
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                "Line 3: field count does not match the header.",
+                "Line 4: duplicate site ID 'a' (first seen on line 2).",
+                "Line 4: missing owner.",
+                "Line 5: missing site ID.",
+            ],
+        )
+
     def test_bom_optional_columns_and_case_sensitive_ids(self):
         self.check_csv(
             '\ufeffsite_id,owner,site_name\r\nA,Ops,"Site, North"\r\na,Ops,South\r\n',
