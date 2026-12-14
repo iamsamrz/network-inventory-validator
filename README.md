@@ -109,7 +109,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: iamsamrz/network-inventory-validator
-          ref: 18b7024ac161a8a08de406919a64e50fe25409d0 # expected-changes support
+          ref: b3406c107640f9de9a5948d9ba37525a60feb31e # v1.5.0
           path: .inventory-validator
           persist-credentials: false
 
@@ -144,7 +144,7 @@ jobs:
 The workflow summary counts expected, unexpected, and missing changes. An
 unexpected or missing change fails the check with exit code `3`. Download
 `handover-report` from the run to see the exact entries or input diagnostics.
-The validator checkout is pinned to the commit that added approval checking.
+The workflow pins the validator to the v1.5.0 release commit.
 
 ## CSV format
 
