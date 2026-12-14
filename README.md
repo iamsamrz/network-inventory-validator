@@ -79,14 +79,15 @@ with `3`. Invalid inventories exit with `1`, and an unreadable or invalid
 approval file exits with `2`. Choose either `--expected-changes` or
 `--fail-on-change` for a given comparison.
 
-### Detect drift in GitHub Actions
+### Verify approvals in GitHub Actions
 
 Save this workflow as `.github/workflows/inventory-drift.yml` in the repository
-that contains your CSV files. Replace `inventory/baseline.csv` and
-`inventory/proposed.csv` with the paths to your snapshots.
+that contains your CSV files. Replace the paths to the snapshots and the
+approval file with the ones used by your repository. Review approval changes
+with the baseline and proposed inventories.
 
 ```yaml
-name: Check inventory drift
+name: Check handover approvals
 
 on:
   pull_request:
@@ -108,7 +109,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: iamsamrz/network-inventory-validator
-          ref: 914d5ac3c376d22d9b398a41bd8ea336faf9f3b0 # v1.4.0
+          ref: 18b7024ac161a8a08de406919a64e50fe25409d0 # expected-changes support
           path: .inventory-validator
           persist-credentials: false
 
@@ -116,7 +117,21 @@ jobs:
         run: |
           python3 .inventory-validator/validate_inventory.py \
             inventory/proposed.csv --baseline inventory/baseline.csv \
-            --fail-on-change --format json > handover-report.json
+            --expected-changes inventory/expected-changes.json --format json > handover-report.json
+
+      - name: Summarize the approval check
+        if: ${{ always() && hashFiles('handover-report.json') != '' }}
+        run: |
+          jq -r '
+            if has("approval") then
+              .approval as $a |
+              "Expected changes: \($a.expected | map(length) | add)",
+              "Unexpected changes: \($a.unexpected | map(length) | add)",
+              "Missing changes: \($a.missing | map(length) | add)"
+            else
+              "Comparison status: \(.status)"
+            end
+          ' handover-report.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the handover report
         if: ${{ always() && hashFiles('handover-report.json') != '' }}
@@ -126,11 +141,10 @@ jobs:
           path: handover-report.json
 ```
 
-Matching inventories pass. A valid comparison with changes fails the check
-with exit code `3`. Input errors fail with code `1` or `2`. Download
-`handover-report` from the workflow run to get the JSON file. For example,
-`jq '.changes.added | length' handover-report.json` counts newly added sites
-in a comparison report. The workflow pins the validator to the v1.4.0 release commit.
+The workflow summary counts expected, unexpected, and missing changes. An
+unexpected or missing change fails the check with exit code `3`. Download
+`handover-report` from the run to see the exact entries or input diagnostics.
+The validator checkout is pinned to the commit that added approval checking.
 
 ## CSV format
 
