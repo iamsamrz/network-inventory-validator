@@ -27,7 +27,15 @@ Compare a proposed export with a baseline to see which sites were added, removed
 python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv
 ```
 
-The fictional example shows one addition, one removal, and one ownership change. Comparison uses only site IDs and owners. A valid comparison exits with code `0` even when it finds changes.
+The fictional example shows one addition, one removal, and one ownership change. Comparison uses only site IDs and owners. By default, a valid comparison exits with code `0` even when it finds changes.
+
+Add `--fail-on-change` to make automation detect inventory drift by exit status. The comparison still prints the usual report.
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv --fail-on-change
+```
+
+This example exits with code `3` because the fictional snapshots differ.
 
 The emphasis on maintaining an accurate OT inventory draws on [NIST SP 800-82 Rev. 3, Guide to Operational Technology Security](https://csrc.nist.gov/pubs/sp/800/82/r3/final).
 
@@ -40,6 +48,7 @@ Use a UTF-8 CSV with a header row containing `site_id` and `owner`. Optional col
 | `0` | Inventory passed |
 | `1` | Inventory failed validation |
 | `2` | Invalid command usage or the input could not be read as CSV |
+| `3` | Valid inventories differ and `--fail-on-change` was supplied |
 
 Pass the path to your own export to run the same checks locally.
 

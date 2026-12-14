@@ -140,6 +140,22 @@ class InventoryCLITests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn(f"{label}: Line 3: missing owner.", result.stderr)
 
+    def test_fail_on_change_preserves_report_and_distinguishes_invalid_input(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        for filename, status in [("proposed.csv", 3), ("valid.csv", 0), ("invalid.csv", 1)]:
+            with self.subTest(filename=filename):
+                proposed = str(ROOT / "examples" / filename)
+                default = self.run_cli(proposed, "--baseline", baseline)
+                gated = self.run_cli(proposed, "--baseline", baseline, "--fail-on-change")
+                self.assertEqual(gated.returncode, status, gated.stderr)
+                self.assertEqual(gated.stdout, default.stdout)
+                self.assertEqual(gated.stderr, default.stderr)
+
+    def test_fail_on_change_requires_baseline(self):
+        result = self.run_cli(str(ROOT / "examples" / "valid.csv"), "--fail-on-change")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--fail-on-change requires --baseline", result.stderr)
+
     def test_missing_argument(self):
         result = self.run_cli()
         self.assertEqual(result.returncode, 2)

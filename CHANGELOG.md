@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Added `--fail-on-change` so automation can detect inventory differences through the comparison exit status.
+
 ## [v1.2.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.2.0) · 2026-12-13
 
 - Added a changelog linked from the README so users can find changes by release.

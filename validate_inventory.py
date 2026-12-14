@@ -67,7 +67,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path, help="Path to a UTF-8 CSV file")
     parser.add_argument("--baseline", type=Path, help="Compare with a previous CSV inventory")
+    parser.add_argument(
+        "--fail-on-change", action="store_true",
+        help="Exit with status 3 if the baseline comparison finds changes",
+    )
     args = parser.parse_args()
+    if args.fail_on_change and args.baseline is None:
+        parser.error("--fail-on-change requires --baseline")
 
     try:
         if args.baseline is None:
@@ -91,6 +97,8 @@ def main() -> int:
     else:
         changes = describe_changes(baseline, proposed)
         print("\n".join(changes) if changes else "No site or owner changes.")
+        if changes and args.fail_on_change:
+            return 3
     return 0
 
 
