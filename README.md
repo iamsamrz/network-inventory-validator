@@ -39,6 +39,22 @@ This example exits with code `3` because the fictional snapshots differ.
 
 The emphasis on maintaining an accurate OT inventory draws on [NIST SP 800-82 Rev. 3, Guide to Operational Technology Security](https://csrc.nist.gov/pubs/sp/800/82/r3/final).
 
+### JSON reports
+
+Pass `--format json` to write a single JSON object to standard output. The
+existing exit codes apply. Command-line usage errors still go to standard error.
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv --format json
+```
+
+Every report has a `status` and an `issues` array. Successful comparisons use
+`changed` or `unchanged` and include `changes.added`, `changes.removed`, and
+`changes.owner_changed` arrays. Each change identifies the `site_id` and
+includes `owner`, `previous_owner`, or both as applicable. Single-file success
+uses `valid`. Invalid and unreadable inputs use `invalid` and `error`,
+respectively, with diagnostic messages in `issues`.
+
 ### Detect drift in GitHub Actions
 
 Save this workflow as `.github/workflows/inventory-drift.yml` in the repository
@@ -68,7 +84,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: iamsamrz/network-inventory-validator
-          ref: ff9e5e37a512283adaa3b88070ba67edb67079df # v1.3.0
+          ref: main
           path: .inventory-validator
           persist-credentials: false
 
@@ -76,19 +92,22 @@ jobs:
         run: |
           python3 .inventory-validator/validate_inventory.py \
             inventory/proposed.csv --baseline inventory/baseline.csv \
-            --fail-on-change > handover-report.txt 2>&1
+            --fail-on-change --format json > handover-report.json
 
       - name: Upload the handover report
-        if: ${{ always() && hashFiles('handover-report.txt') != '' }}
+        if: ${{ always() && hashFiles('handover-report.json') != '' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
         with:
           name: handover-report
-          path: handover-report.txt
+          path: handover-report.json
 ```
 
 Matching inventories pass. A valid comparison with changes fails the check
 with exit code `3`. Input errors fail with code `1` or `2`. Download
-`handover-report` from the workflow run to see the changes or diagnostics.
+`handover-report` from the workflow run to get the JSON file. For example,
+`jq '.changes.added | length' handover-report.json` counts newly added sites
+in a comparison report. The example checks out `main` because JSON output is
+currently unreleased.
 
 ## CSV format
 

@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -155,6 +156,52 @@ class InventoryCLITests(unittest.TestCase):
         result = self.run_cli(str(ROOT / "examples" / "valid.csv"), "--fail-on-change")
         self.assertEqual(result.returncode, 2)
         self.assertIn("--fail-on-change requires --baseline", result.stderr)
+
+    def test_json_comparison_reports_structured_changes(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        proposed = str(ROOT / "examples" / "proposed.csv")
+        for options, expected_code in [([], 0), (["--fail-on-change"], 3)]:
+            with self.subTest(options=options):
+                result = self.run_cli(proposed, "--baseline", baseline, "--format", "json", *options)
+                self.assertEqual(result.returncode, expected_code)
+                self.assertEqual(result.stderr, "")
+                self.assertEqual(json.loads(result.stdout), {
+                    "status": "changed",
+                    "issues": [],
+                    "changes": {
+                        "added": [{"site_id": "demo-03", "owner": "Network Operations"}],
+                        "removed": [{"site_id": "demo-02", "previous_owner": "Field Engineering"}],
+                        "owner_changed": [{
+                            "site_id": "demo-01",
+                            "previous_owner": "Network Operations",
+                            "owner": "Field Engineering",
+                        }],
+                    },
+                })
+
+    def test_json_statuses_and_exit_codes(self):
+        valid = str(ROOT / "examples" / "valid.csv")
+        invalid = str(ROOT / "examples" / "invalid.csv")
+        for arguments, code, status, issue in [
+            ([valid], 0, "valid", None),
+            ([valid, "--baseline", valid, "--fail-on-change"], 0, "unchanged", None),
+            ([invalid, "--baseline", valid], 1, "invalid", "Proposed inventory: Line 3: missing owner."),
+            ([valid, "--baseline", invalid], 1, "invalid", "Baseline inventory: Line 3: missing owner."),
+            ([str(self.inventory)], 2, "error", "Could not read inventory:"),
+        ]:
+            with self.subTest(arguments=arguments):
+                result = self.run_cli(*arguments, "--format", "json")
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(result.stderr, "")
+                report = json.loads(result.stdout)
+                self.assertEqual(report["status"], status)
+                if issue:
+                    self.assertIn(issue, report["issues"][0])
+                    self.assertNotIn("changes", report)
+                else:
+                    self.assertEqual(report["issues"], [])
+                if status == "unchanged":
+                    self.assertEqual(report["changes"], {"added": [], "removed": [], "owner_changed": []})
 
     def test_missing_argument(self):
         result = self.run_cli()

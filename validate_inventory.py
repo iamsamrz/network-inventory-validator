@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -51,16 +52,38 @@ def validate(path: Path) -> list[str]:
     return read_inventory(path)[1]
 
 
+def compare_inventories(baseline: dict[str, str], proposed: dict[str, str]) -> dict:
+    return {
+        "added": [
+            {"site_id": site, "owner": proposed[site]}
+            for site in sorted(proposed.keys() - baseline.keys())
+        ],
+        "removed": [
+            {"site_id": site, "previous_owner": baseline[site]}
+            for site in sorted(baseline.keys() - proposed.keys())
+        ],
+        "owner_changed": [
+            {"site_id": site, "previous_owner": baseline[site], "owner": proposed[site]}
+            for site in sorted(proposed.keys() & baseline.keys())
+            if baseline[site] != proposed[site]
+        ],
+    }
+
+
+def format_changes(changes: dict) -> list[str]:
+    return [
+        *(f"Added {change['site_id']!r} (owner: {change['owner']!r})"
+          for change in changes["added"]),
+        *(f"Removed {change['site_id']!r} (previous owner: {change['previous_owner']!r})"
+          for change in changes["removed"]),
+        *(f"Owner changed for {change['site_id']!r}: "
+          f"{change['previous_owner']!r} -> {change['owner']!r}"
+          for change in changes["owner_changed"]),
+    ]
+
+
 def describe_changes(baseline: dict[str, str], proposed: dict[str, str]) -> list[str]:
-    changes = []
-    for site in sorted(proposed.keys() - baseline.keys()):
-        changes.append(f"Added {site!r} (owner: {proposed[site]!r})")
-    for site in sorted(baseline.keys() - proposed.keys()):
-        changes.append(f"Removed {site!r} (previous owner: {baseline[site]!r})")
-    for site in sorted(baseline.keys() & proposed.keys()):
-        if baseline[site] != proposed[site]:
-            changes.append(f"Owner changed for {site!r}: {baseline[site]!r} -> {proposed[site]!r}")
-    return changes
+    return format_changes(compare_inventories(baseline, proposed))
 
 
 def main() -> int:
@@ -70,6 +93,10 @@ def main() -> int:
     parser.add_argument(
         "--fail-on-change", action="store_true",
         help="Exit with status 3 if the baseline comparison finds changes",
+    )
+    parser.add_argument(
+        "--format", choices=("text", "json"), default="text",
+        help="Choose human-readable text or a machine-readable JSON report",
     )
     args = parser.parse_args()
     if args.fail_on_change and args.baseline is None:
@@ -86,20 +113,39 @@ def main() -> int:
                 *(f"Baseline inventory: {issue}" for issue in baseline_issues),
             ]
     except (OSError, UnicodeError, csv.Error) as error:
-        print(f"Could not read inventory: {error}", file=sys.stderr)
+        issues = [f"Could not read inventory: {error}"]
+        if args.format == "json":
+            print(json.dumps({"status": "error", "issues": issues}))
+        else:
+            print(issues[0], file=sys.stderr)
         return 2
 
     if issues:
-        print("\n".join(issues), file=sys.stderr)
+        if args.format == "json":
+            print(json.dumps({"status": "invalid", "issues": issues}))
+        else:
+            print("\n".join(issues), file=sys.stderr)
         return 1
     if args.baseline is None:
-        print("Inventory passed validation.")
+        if args.format == "json":
+            print(json.dumps({"status": "valid", "issues": []}))
+        else:
+            print("Inventory passed validation.")
+        return 0
+
+    if args.format == "json":
+        changes = compare_inventories(baseline, proposed)
+        has_changes = any(changes.values())
+        print(json.dumps({
+            "status": "changed" if has_changes else "unchanged",
+            "issues": [],
+            "changes": changes,
+        }))
     else:
-        changes = describe_changes(baseline, proposed)
-        print("\n".join(changes) if changes else "No site or owner changes.")
-        if changes and args.fail_on_change:
-            return 3
-    return 0
+        descriptions = describe_changes(baseline, proposed)
+        has_changes = bool(descriptions)
+        print("\n".join(descriptions) or "No site or owner changes.")
+    return 3 if has_changes and args.fail_on_change else 0
 
 
 if __name__ == "__main__":

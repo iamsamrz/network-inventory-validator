@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Added `--format json` for validation diagnostics and structured comparison results without changing CLI exit codes.
+
 ## [v1.3.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.3.0) · 2026-12-14
 
 - Added `--fail-on-change` so CI can detect inventory drift. The command prints the comparison report and exits with code `3` when both inventories are valid and differ. Matching inventories exit with code `0`.
