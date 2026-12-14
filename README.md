@@ -19,6 +19,8 @@ The second command reports the missing owner on line 3 and the duplicate site ID
 
 ## Compare handover inventories
 
+[Try the interactive handover demo](https://www.samzemeer.com/#handover-demo) in your browser.
+
 Compare a proposed export with a baseline to see which sites were added, removed, or reassigned to another owner. Both files must pass validation before the tool reports any changes.
 
 ```sh
