@@ -4,7 +4,17 @@
 
 <!-- Add user-facing changes here. -->
 
-- Added `--fail-on-change` so automation can detect inventory differences through the comparison exit status.
+## [v1.3.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.3.0) · 2026-12-14
+
+- Added `--fail-on-change` so CI can detect inventory drift. The command prints the comparison report and exits with code `3` when both inventories are valid and differ. Matching inventories exit with code `0`.
+
+Try it with the fictional snapshots:
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv --fail-on-change
+```
+
+The example reports one added site, one removed site, and one owner change. It exits with code `3`.
 
 ## [v1.2.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.2.0) · 2026-12-13
 
