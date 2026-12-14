@@ -4,7 +4,30 @@
 
 <!-- Add user-facing changes here. -->
 
-- Added `--expected-changes` to verify planned handover changes and report expected, unexpected, and missing entries.
+## [v1.5.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.5.0) · 2026-12-14
+
+- Added `--expected-changes FILE` to check additions, removals, and owner transfers against an approval file.
+- JSON reports group exact matches under `approval.expected`, unapproved changes under `approval.unexpected`, and approved changes that did not happen under `approval.missing`.
+- With approvals enabled, an exact match exits with code `0`. An unexpected or missing change exits with `3`, an invalid inventory exits with `1`, and an invalid or unreadable approval file exits with `2`.
+
+The [fictional approval file](https://github.com/iamsamrz/network-inventory-validator/blob/v1.5.0/examples/expected-changes.json) approves adding `demo-03`, removing `demo-02`, and transferring `demo-01` from Network Operations to Field Engineering.
+
+```json
+{
+  "added": [{"site_id": "demo-03", "owner": "Network Operations"}],
+  "removed": [{"site_id": "demo-02", "previous_owner": "Field Engineering"}],
+  "owner_changed": [
+    {"site_id": "demo-01", "previous_owner": "Network Operations", "owner": "Field Engineering"}
+  ]
+}
+```
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --expected-changes examples/expected-changes.json --format json
+```
+
+The command reports three expected changes, zero unexpected changes, and zero missing changes. It exits with code `0`.
 
 ## [v1.4.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.4.0) · 2026-12-14
 
