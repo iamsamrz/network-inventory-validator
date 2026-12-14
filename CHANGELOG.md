@@ -4,7 +4,41 @@
 
 <!-- Add user-facing changes here. -->
 
-- Added a reusable GitHub Actions composite action that checks reviewed handover changes, summarizes the results, and uploads the JSON report.
+## [v1.7.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.7.0) · 2026-12-14
+
+- Added a reusable GitHub Actions composite action. It takes a baseline CSV, a proposed CSV, and a reviewed approval JSON, then lists expected, unexpected, and missing change counts in the job summary.
+- Exact approval matches pass. Unexpected or missing changes fail with exit code `3`. The full JSON report uploads even when the comparison fails.
+
+Save this as `.github/workflows/handover-approvals.yml` in the repository with your inventories. Adjust the three input paths to match your repository.
+
+```yaml
+name: Check handover approvals
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the inventories
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Verify handover approvals
+        uses: iamsamrz/network-inventory-validator@v1.7.0
+        with:
+          baseline: inventory/baseline.csv
+          proposed: inventory/proposed.csv
+          expected-changes: inventory/expected-changes.json
+```
+
+Download the `handover-report` artifact from the workflow run. Set `artifact-name` to a distinct value when checking multiple inventory pairs in one run.
 
 ## [v1.6.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.6.0) · 2026-12-14
 
