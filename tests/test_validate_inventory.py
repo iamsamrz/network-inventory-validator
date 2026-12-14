@@ -203,6 +203,89 @@ class InventoryCLITests(unittest.TestCase):
                 if status == "unchanged":
                     self.assertEqual(report["changes"], {"added": [], "removed": [], "owner_changed": []})
 
+    def test_expected_changes_matches_exactly_and_reports_differences(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        proposed = str(ROOT / "examples" / "proposed.csv")
+        example = ROOT / "examples" / "expected-changes.json"
+        expected = json.loads(example.read_text())
+        options = ["--baseline", baseline, "--expected-changes", str(example)]
+        matching = self.run_cli(proposed, *options, "--format", "json")
+        self.assertEqual(matching.returncode, 0, matching.stderr)
+        self.assertEqual(json.loads(matching.stdout)["approval"], {
+            "expected": expected,
+            "unexpected": {kind: [] for kind in expected},
+            "missing": {kind: [] for kind in expected},
+        })
+
+        self.inventory.write_text("site_id,owner\ndemo-01,Other\ndemo-03,Network Operations\n")
+        mismatch = self.run_cli(str(self.inventory), *options, "--format", "json")
+        self.assertEqual(mismatch.returncode, 3)
+        approval = json.loads(mismatch.stdout)["approval"]
+        self.assertEqual(approval["expected"]["added"], expected["added"])
+        self.assertEqual(approval["expected"]["removed"], expected["removed"])
+        self.assertEqual(approval["missing"]["owner_changed"], expected["owner_changed"])
+        self.assertEqual(approval["unexpected"]["owner_changed"], [{
+            "site_id": "demo-01", "previous_owner": "Network Operations", "owner": "Other",
+        }])
+
+        unchanged = self.run_cli(baseline, *options, "--format", "json")
+        self.assertEqual(unchanged.returncode, 3)
+        report = json.loads(unchanged.stdout)
+        self.assertEqual(report["status"], "unchanged")
+        self.assertEqual(report["approval"]["missing"], expected)
+
+        text = self.run_cli(proposed, *options)
+        self.assertEqual(text.returncode, 0)
+        self.assertIn("Expected changes", text.stdout)
+        self.assertIn("Unexpected changes\n(none)", text.stdout)
+        self.assertIn("Missing changes\n(none)", text.stdout)
+
+        invalid = self.run_cli(str(ROOT / "examples" / "invalid.csv"), *options, "--format", "json")
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
+
+    def test_invalid_expected_changes_file_exits_with_input_error(self):
+        snapshot = str(ROOT / "examples" / "valid.csv")
+        empty = {"added": [], "removed": [], "owner_changed": []}
+        for contents, issue in [
+            ("{", "Invalid expected-changes file"),
+            ('{"added":[],"added":[]}', "duplicate JSON key"),
+            ("[]", "expected an object"),
+            (json.dumps({"added": [], "removed": []}), "expected an object"),
+            (json.dumps({**empty, "added": {}}), "must be an array"),
+            (json.dumps({**empty, "added": [1]}), "must have these fields"),
+            (json.dumps({**empty, "added": [{"site_id": "s", "owner": " "}]}), "nonempty strings"),
+            (json.dumps({**empty, "added": [
+                {"site_id": "s", "owner": "Ops"},
+                {"site_id": " s ", "owner": "Field"},
+            ]}), "multiple approved changes"),
+            (json.dumps({**empty, "owner_changed": [
+                {"site_id": "s", "owner": "Ops", "previous_owner": "Ops"},
+            ]}), "different owners"),
+        ]:
+            with self.subTest(contents=contents):
+                self.inventory.write_text(contents)
+                result = self.run_cli(snapshot, "--baseline", snapshot, "--format", "json",
+                                      "--expected-changes", str(self.inventory))
+                self.assertEqual(result.returncode, 2)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["status"], "error")
+                self.assertIn(issue, report["issues"][0])
+
+        self.inventory.unlink()
+        missing = self.run_cli(snapshot, "--baseline", snapshot, "--expected-changes", str(self.inventory))
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("Invalid expected-changes file", missing.stderr)
+
+    def test_expected_changes_rejects_incompatible_usage(self):
+        snapshot = str(ROOT / "examples" / "valid.csv")
+        options = ["--expected-changes", str(ROOT / "examples" / "expected-changes.json")]
+        missing_baseline = self.run_cli(snapshot, *options)
+        self.assertEqual(missing_baseline.returncode, 2)
+        self.assertIn("--expected-changes requires --baseline", missing_baseline.stderr)
+        conflicting = self.run_cli(snapshot, "--baseline", snapshot, "--fail-on-change", *options)
+        self.assertEqual(conflicting.returncode, 2)
+
     def test_missing_argument(self):
         result = self.run_cli()
         self.assertEqual(result.returncode, 2)

@@ -55,6 +55,30 @@ includes `owner`, `previous_owner`, or both as applicable. Single-file success
 uses `valid`. Invalid and unreadable inputs use `invalid` and `error`,
 respectively, with diagnostic messages in `issues`.
 
+### Verify approved handover changes
+
+Pass `--expected-changes FILE` with `--baseline` to compare the actual
+changes against an approval file. Use the same `added`, `removed`, and
+`owner_changed` arrays as in the JSON comparison report. Keep all three
+arrays, using `[]` when no changes of that type were approved.
+
+```sh
+python3 validate_inventory.py examples/proposed.csv --baseline examples/valid.csv \
+  --expected-changes examples/expected-changes.json --format json
+```
+
+The [fictional approval file](examples/expected-changes.json) matches all
+three changes in the proposed snapshot. In the JSON report,
+`approval.expected` lists exact matches, `approval.unexpected` lists actual
+changes outside the approval, and `approval.missing` lists approved changes
+that did not occur. Each group uses the same three change arrays. A site
+transferred to the wrong owner appears in both `unexpected` and `missing`.
+
+An exact match exits with code `0`. An unexpected or missing change exits
+with `3`. Invalid inventories exit with `1`, and an unreadable or invalid
+approval file exits with `2`. Choose either `--expected-changes` or
+`--fail-on-change` for a given comparison.
+
 ### Detect drift in GitHub Actions
 
 Save this workflow as `.github/workflows/inventory-drift.yml` in the repository
@@ -116,8 +140,8 @@ Use a UTF-8 CSV with a header row containing `site_id` and `owner`. Optional col
 | --- | --- |
 | `0` | Inventory passed |
 | `1` | Inventory failed validation |
-| `2` | Invalid command usage or the input could not be read as CSV |
-| `3` | Valid inventories differ and `--fail-on-change` was supplied |
+| `2` | Invalid command usage, unreadable inventory, or invalid approval file |
+| `3` | Drift with `--fail-on-change`, or unexpected or missing approved changes |
 
 Pass the path to your own export to run the same checks locally.
 

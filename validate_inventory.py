@@ -7,6 +7,13 @@ import sys
 from pathlib import Path
 
 
+CHANGE_FIELDS = {
+    "added": {"site_id", "owner"},
+    "removed": {"site_id", "previous_owner"},
+    "owner_changed": {"site_id", "previous_owner", "owner"},
+}
+
+
 def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
     owners = {}
     issues = []
@@ -86,21 +93,91 @@ def describe_changes(baseline: dict[str, str], proposed: dict[str, str]) -> list
     return format_changes(compare_inventories(baseline, proposed))
 
 
+def unique_json_object(pairs: list) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def read_expected_changes(path: Path) -> dict:
+    with path.open(encoding="utf-8-sig") as source:
+        approved = json.load(source, object_pairs_hook=unique_json_object)
+    if not isinstance(approved, dict) or approved.keys() != CHANGE_FIELDS.keys():
+        raise ValueError("expected an object with added, removed, and owner_changed arrays")
+
+    seen = set()
+    for kind, fields in CHANGE_FIELDS.items():
+        entries = approved[kind]
+        if not isinstance(entries, list):
+            raise ValueError(f"{kind} must be an array")
+        for index, entry in enumerate(entries, start=1):
+            location = f"{kind} entry {index}"
+            if not isinstance(entry, dict) or entry.keys() != fields:
+                raise ValueError(f"{location} must have these fields: {', '.join(sorted(fields))}")
+            if any(not isinstance(value, str) or not value.strip() for value in entry.values()):
+                raise ValueError(f"{location} fields must be nonempty strings")
+            for field in entry:
+                entry[field] = entry[field].strip()
+            site = entry["site_id"]
+            if site in seen:
+                raise ValueError(f"site ID {site!r} has multiple approved changes")
+            seen.add(site)
+            if kind == "owner_changed" and entry["owner"] == entry["previous_owner"]:
+                raise ValueError(f"{location} must specify different owners")
+    return approved
+
+
+def check_expected_changes(changes: dict, approved: dict) -> dict:
+    result = {label: {} for label in ("expected", "unexpected", "missing")}
+    for kind in CHANGE_FIELDS:
+        approved_by_site = {entry["site_id"]: entry for entry in approved[kind]}
+        actual_by_site = {entry["site_id"]: entry for entry in changes[kind]}
+        result["expected"][kind] = [
+            entry for site, entry in actual_by_site.items() if approved_by_site.get(site) == entry
+        ]
+        result["unexpected"][kind] = [
+            entry for site, entry in actual_by_site.items() if approved_by_site.get(site) != entry
+        ]
+        result["missing"][kind] = [
+            entry for site, entry in sorted(approved_by_site.items()) if actual_by_site.get(site) != entry
+        ]
+    return result
+
+
+def report_error(message: str, output_format: str) -> int:
+    if output_format == "json":
+        print(json.dumps({"status": "error", "issues": [message]}))
+    else:
+        print(message, file=sys.stderr)
+    return 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path, help="Path to a UTF-8 CSV file")
     parser.add_argument("--baseline", type=Path, help="Compare with a previous CSV inventory")
-    parser.add_argument(
+    gate = parser.add_mutually_exclusive_group()
+    gate.add_argument(
         "--fail-on-change", action="store_true",
         help="Exit with status 3 if the baseline comparison finds changes",
+    )
+    gate.add_argument(
+        "--expected-changes", type=Path, metavar="FILE",
+        help="Exit with status 3 if the comparison differs from this approval JSON",
     )
     parser.add_argument(
         "--format", choices=("text", "json"), default="text",
         help="Choose human-readable text or a machine-readable JSON report",
     )
     args = parser.parse_args()
-    if args.fail_on_change and args.baseline is None:
-        parser.error("--fail-on-change requires --baseline")
+    if args.baseline is None:
+        if args.fail_on_change:
+            parser.error("--fail-on-change requires --baseline")
+        if args.expected_changes is not None:
+            parser.error("--expected-changes requires --baseline")
 
     try:
         if args.baseline is None:
@@ -113,12 +190,7 @@ def main() -> int:
                 *(f"Baseline inventory: {issue}" for issue in baseline_issues),
             ]
     except (OSError, UnicodeError, csv.Error) as error:
-        issues = [f"Could not read inventory: {error}"]
-        if args.format == "json":
-            print(json.dumps({"status": "error", "issues": issues}))
-        else:
-            print(issues[0], file=sys.stderr)
-        return 2
+        return report_error(f"Could not read inventory: {error}", args.format)
 
     if issues:
         if args.format == "json":
@@ -132,6 +204,26 @@ def main() -> int:
         else:
             print("Inventory passed validation.")
         return 0
+
+    if args.expected_changes is not None:
+        try:
+            approved = read_expected_changes(args.expected_changes)
+        except (OSError, ValueError) as error:
+            return report_error(f"Invalid expected-changes file: {error}", args.format)
+        changes = compare_inventories(baseline, proposed)
+        approval = check_expected_changes(changes, approved)
+        if args.format == "json":
+            print(json.dumps({
+                "status": "changed" if any(changes.values()) else "unchanged",
+                "issues": [],
+                "changes": changes,
+                "approval": approval,
+            }))
+        else:
+            for label, group in approval.items():
+                print(f"{label.capitalize()} changes")
+                print("\n".join(format_changes(group)) or "(none)")
+        return 3 if any(approval["unexpected"].values()) or any(approval["missing"].values()) else 0
 
     if args.format == "json":
         changes = compare_inventories(baseline, proposed)

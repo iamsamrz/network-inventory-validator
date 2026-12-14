@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Added `--expected-changes` to verify planned handover changes and report expected, unexpected, and missing entries.
+
 ## [v1.4.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.4.0) · 2026-12-14
 
 - Added `--format json` for validation and comparison reports on standard output.

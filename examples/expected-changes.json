@@ -1,0 +1,7 @@
+{
+  "added": [{"site_id": "demo-03", "owner": "Network Operations"}],
+  "removed": [{"site_id": "demo-02", "previous_owner": "Field Engineering"}],
+  "owner_changed": [
+    {"site_id": "demo-01", "previous_owner": "Network Operations", "owner": "Field Engineering"}
+  ]
+}
