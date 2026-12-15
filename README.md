@@ -100,8 +100,8 @@ outside the policy exits with code `3` even if it matches the approval file.
 With JSON output, `approval_scope.violations` provides the site ID, change type,
 and reason. An invalid policy exits with code `2`.
 
-Set the optional `approval-scope: inventory/approval-scope.json` input when
-using a version of the composite action that supports scope. The action
+To enable scope in the workflow below, add the optional
+`approval-scope: inventory/approval-scope.json` input. The action
 annotates the affected CSV row when present and uploads the JSON report.
 
 ### Draft an approval file
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify handover approvals
-        uses: iamsamrz/network-inventory-validator@bc73c55f5ebaba84142ae7d0e5896a406111d6ea # v1.10.0
+        uses: iamsamrz/network-inventory-validator@fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
         with:
           baseline: inventory/baseline.csv
           proposed: inventory/proposed.csv
