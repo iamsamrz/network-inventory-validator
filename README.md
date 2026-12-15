@@ -112,9 +112,14 @@ Apply the `base-approved-handover` label to an inventory pull request to run
 the check. The workflow reads the baseline CSV, approval JSON, and scope
 policy from the PR's base commit and the proposed CSV from the PR head.
 
-Review and merge approval or scope changes in a separate PR first. Then
-open or update the inventory PR against the updated base branch and apply
-the label. The job skips PRs without the label.
+A policy-only PR changes only `inventory/expected-changes.json`,
+`inventory/approval-scope.json`, or both. The starter's regular handover
+workflow validates both policy files on that PR. A PR that also changes
+inventory still runs the full comparison against the expected changes.
+
+Review and merge the policy-only PR first. Then open or update the inventory
+PR against the updated base branch and apply the `base-approved-handover` label.
+The base-approved job skips PRs without the label.
 
 ### Draft an approval file
 
