@@ -51,7 +51,7 @@ runs:
       env:
         HANDOVER_REPORT: ${{ steps.compare.outputs.report-path }}
       run: |
-        jq -r '
+        jq -r --arg workspace "$GITHUB_WORKSPACE/" '
           def changes: to_entries | map(.key as $kind | .value[] | . + {kind: $kind});
           def owner($empty):
             if . == null then $empty
@@ -61,6 +61,10 @@ runs:
           def cell:
             @html | gsub("\\|"; "&#124;") | gsub("[\\r\\n]+"; " ")
             | gsub("\\["; "&#91;") | gsub("\\]"; "&#93;") | gsub("`"; "&#96;");
+          def command_data:
+            gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+          def command_property:
+            command_data | gsub(","; "%2C") | gsub(":"; "%3A");
 
           if has("approval") then
             .approval as $approval |
@@ -79,17 +83,26 @@ runs:
               "| Site ID | Approved owner | Proposed owner | Proposed CSV |",
               "| --- | --- | --- | --- |",
               (($unexpected + $missing | map(.site_id) | unique[]) as $site |
-                [$site,
-                 ($approved[$site] | owner("No approved change")),
-                 ($proposed[$site] | owner("No proposed change")),
-                 (if $csv.rows[$site] == null then "Site absent from \($csv.path)"
-                  else "\($csv.path):\($csv.rows[$site])" end)] |
-                "| " + (map(cell) | join(" | ")) + " |")
+                $csv.rows[$site] as $row |
+                ($approved[$site] | owner("No approved change")) as $approved_owner |
+                ($proposed[$site] | owner("No proposed change")) as $proposed_owner |
+                (if $row == null then "Site absent from \($csv.path)"
+                 else "\($csv.path):\($row)" end) as $location |
+                ("| " + ([$site, $approved_owner, $proposed_owner, $location] | map(cell) | join(" | ")) + " |"),
+                ("::error file=\($csv.path | ltrimstr($workspace) | ltrimstr("./") | command_property)" +
+                 (if $row == null then "" else ",line=\($row)" end) +
+                 ",title=Handover approval mismatch::" +
+                 ("\($site): approved: \($approved_owner); proposed: \($proposed_owner). \($location)" | command_data)))
             else empty end)
           else
             "Comparison status: \(.status)"
           end
-        ' "$HANDOVER_REPORT" >> "$GITHUB_STEP_SUMMARY"
+        ' "$HANDOVER_REPORT" | while IFS= read -r output; do
+          case "$output" in
+            "::error "*) printf '%s\n' "$output" ;;
+            *) printf '%s\n' "$output" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+        done
 
     - name: Upload the handover report
       if: ${{ !cancelled() && steps.compare.outputs.report-path != '' }}

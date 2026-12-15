@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- The GitHub Action annotates approval mismatches on the proposed CSV row, or on the file when the site is absent. The run summary still gives the location when a row falls outside the pull request diff.
+
 ## [v1.9.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.9.0) · 2026-12-15
 
 - Approval failure summaries show the proposed CSV path and first physical line for each affected site. If a site is absent, the summary identifies the file and reports its absence.
