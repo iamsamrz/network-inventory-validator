@@ -133,7 +133,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify handover approvals
-        uses: iamsamrz/network-inventory-validator@c3d9353f99302f215fc66c6ac6415229c368e1b2 # v1.9.0
+        uses: iamsamrz/network-inventory-validator@bc73c55f5ebaba84142ae7d0e5896a406111d6ea # v1.10.0
         with:
           baseline: inventory/baseline.csv
           proposed: inventory/proposed.csv
@@ -143,7 +143,9 @@ jobs:
 The action shows expected, unexpected, and missing counts in the job
 summary. For a mismatch, the summary shows the approved and proposed owners
 and shows each affected site with a proposed CSV reference such as
-`inventory/proposed.csv:2`. It says when a site is absent from the proposed CSV.
+`inventory/proposed.csv:2`. It says when a site is absent from the proposed CSV. The action annotates
+changed rows in the pull request and reports absent sites at file level. The
+run summary gives the location even when a row falls outside the diff.
 An unexpected or missing change fails the step with exit code
 `3`. The `handover-report` artifact contains the full JSON report even
 when the approval check fails. Set `artifact-name` to a distinct value if
