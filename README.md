@@ -117,6 +117,18 @@ A policy-only PR changes only `inventory/expected-changes.json`,
 workflow validates both policy files on that PR. A PR that also changes
 inventory still runs the full comparison against the expected changes.
 
+On a policy-only PR, open the Actions run summary to see which exact approvals
+and scope permissions were added or removed relative to the PR base. These are
+listed separately so reviewers can see the approved transfer and the change
+types the scope permits for that site.
+
+For example, a PR can add an exact approval to transfer `demo-02` from
+**Field Engineering** to **Security Operations** and add the `owner_changed`
+permission for `demo-02`. The
+[example run summary](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49678239519)
+shows one addition under **Exact approvals** and another under **Scope
+permissions**.
+
 Review and merge the policy-only PR first. Then open or update the inventory
 PR against the updated base branch and apply the `base-approved-handover` label.
 The base-approved job skips PRs without the label.
