@@ -4,7 +4,23 @@
 
 <!-- Add user-facing changes here. -->
 
-- Add opt-in approval scope rules by site ID and change type. Scope violations exit with code `3` and appear in the GitHub Action annotations, summary, and JSON artifact.
+## [v1.11.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.11.0) · 2026-12-15
+
+- Add optional approval scope by site ID and change type with the CLI flag `--approval-scope FILE` and the GitHub Action input `approval-scope`.
+- Out-of-scope changes exit with code `3`, appear in annotations and the run summary, and are recorded under `approval_scope.violations` in the uploaded JSON report.
+- Omitting the scope preserves the existing approval check.
+
+### Approval scope example
+
+Save this fictional policy as `inventory/approval-scope.json` and pass it to the action as `approval-scope: inventory/approval-scope.json`.
+
+```json
+{
+  "demo-01": ["owner_changed"]
+}
+```
+
+The transfer of `demo-01` from **Network Operations** to **Field Engineering** passes when it matches the approval JSON. Adding a transfer of `demo-02` from **Field Engineering** to **Security Operations** fails with exit code `3`, even if both transfers appear in the approval JSON. The action marks `inventory/proposed.csv:3` for `demo-02` and uploads `handover-report.json` with the reason `site_not_allowed`.
 
 ## [v1.10.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.10.0) · 2026-12-15
 
