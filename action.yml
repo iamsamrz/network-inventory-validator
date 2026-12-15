@@ -52,11 +52,37 @@ runs:
         HANDOVER_REPORT: ${{ steps.compare.outputs.report-path }}
       run: |
         jq -r '
+          def changes: to_entries | map(.key as $kind | .value[] | . + {kind: $kind});
+          def owner($empty):
+            if . == null then $empty
+            elif .kind == "removed" then "Site removed"
+            else .owner
+            end;
+          def cell:
+            @html | gsub("\\|"; "&#124;") | gsub("[\\r\\n]+"; " ")
+            | gsub("\\["; "&#91;") | gsub("\\]"; "&#93;") | gsub("`"; "&#96;");
+
           if has("approval") then
-            .approval as $a |
-            "Expected changes: \($a.expected | map(length) | add)",
-            "Unexpected changes: \($a.unexpected | map(length) | add)",
-            "Missing changes: \($a.missing | map(length) | add)"
+            .approval as $approval |
+            ($approval.unexpected | changes) as $unexpected |
+            ($approval.missing | changes) as $missing |
+            "- Expected changes: \($approval.expected | map(length) | add)",
+            "- Unexpected changes: \($unexpected | length)",
+            "- Missing changes: \($missing | length)",
+            (if ($unexpected + $missing | length) > 0 then
+              (INDEX($missing[]; .site_id)) as $approved |
+              (INDEX($unexpected[]; .site_id)) as $proposed |
+              "",
+              "### Approval differences",
+              "",
+              "| Site ID | Approved owner | Proposed owner |",
+              "| --- | --- | --- |",
+              (($unexpected + $missing | map(.site_id) | unique[]) as $site |
+                [$site,
+                 ($approved[$site] | owner("No approved change")),
+                 ($proposed[$site] | owner("No proposed change"))] |
+                "| " + (map(cell) | join(" | ")) + " |")
+            else empty end)
           else
             "Comparison status: \(.status)"
           end
