@@ -4,6 +4,12 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.9.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.9.0) · 2026-12-15
+
+- Approval failure summaries show the proposed CSV path and first physical line for each affected site. If a site is absent, the summary identifies the file and reports its absence.
+- JSON approval reports include `proposed_csv.path` and `proposed_csv.rows`. The row map uses site IDs as keys and records a line number or `null` for an absent site.
+- Wrong-owner, missing-transfer, and absent-site cases fail with exit code `3` and upload `handover-report.json`.
+
 ## [v1.8.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.8.0) · 2026-12-15
 
 - The GitHub Action shows approval differences in the run summary, with approved and proposed owners side by side for each affected site.
