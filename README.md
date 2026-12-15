@@ -133,7 +133,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify handover approvals
-        uses: iamsamrz/network-inventory-validator@60b048c500793d4d00d21c3b09a4f40e36fa78e0 # v1.7.0
+        uses: iamsamrz/network-inventory-validator@83ccba30fcbef2afdb59bbfbf1ec4a67258c457e # v1.8.0
         with:
           baseline: inventory/baseline.csv
           proposed: inventory/proposed.csv
