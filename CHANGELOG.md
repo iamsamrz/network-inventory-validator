@@ -4,6 +4,13 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.8.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.8.0) · 2026-12-15
+
+- The GitHub Action shows approval differences in the run summary, with approved and proposed owners side by side for each affected site.
+- An unexpected or missing change still fails the check with exit code `3` and uploads `handover-report.json`.
+
+In the starter's wrong-owner example, the approved owner for `demo-01` is **Field Engineering** and the proposed owner is **Security Operations**. Both appear in the same summary row.
+
 ## [v1.7.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.7.0) · 2026-12-14
 
 - Added a reusable GitHub Actions composite action. It takes a baseline CSV, a proposed CSV, and a reviewed approval JSON, then lists expected, unexpected, and missing change counts in the job summary.
