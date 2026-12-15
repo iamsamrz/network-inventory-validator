@@ -64,6 +64,7 @@ runs:
 
           if has("approval") then
             .approval as $approval |
+            .proposed_csv as $csv |
             ($approval.unexpected | changes) as $unexpected |
             ($approval.missing | changes) as $missing |
             "- Expected changes: \($approval.expected | map(length) | add)",
@@ -75,12 +76,14 @@ runs:
               "",
               "### Approval differences",
               "",
-              "| Site ID | Approved owner | Proposed owner |",
-              "| --- | --- | --- |",
+              "| Site ID | Approved owner | Proposed owner | Proposed CSV |",
+              "| --- | --- | --- | --- |",
               (($unexpected + $missing | map(.site_id) | unique[]) as $site |
                 [$site,
                  ($approved[$site] | owner("No approved change")),
-                 ($proposed[$site] | owner("No proposed change"))] |
+                 ($proposed[$site] | owner("No proposed change")),
+                 (if $csv.rows[$site] == null then "Site absent from \($csv.path)"
+                  else "\($csv.path):\($csv.rows[$site])" end)] |
                 "| " + (map(cell) | join(" | ")) + " |")
             else empty end)
           else

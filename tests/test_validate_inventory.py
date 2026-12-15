@@ -244,6 +244,29 @@ class InventoryCLITests(unittest.TestCase):
         self.assertEqual(invalid.returncode, 1)
         self.assertEqual(json.loads(invalid.stdout)["status"], "invalid")
 
+    def test_approval_report_references_proposed_csv_record_start_or_absence(self):
+        baseline = ROOT / "examples" / "valid.csv"
+        approvals = ROOT / "examples" / "expected-changes.json"
+        for proposed_record, expected_row in (
+            ('demo-01,Other,"line one\nline two"\n', 4),
+            ('demo-01,Network Operations,Site A\n', 4),
+            ("", None),
+        ):
+            with self.subTest(proposed_record=proposed_record):
+                self.inventory.write_text(
+                    "site_id,owner,site_name\ndemo-03,Network Operations,Site C\n\n"
+                    + proposed_record,
+                    encoding="utf-8",
+                )
+                result = self.run_cli(
+                    str(self.inventory), "--baseline", str(baseline),
+                    "--expected-changes", str(approvals), "--format", "json",
+                )
+                self.assertEqual(result.returncode, 3, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["proposed_csv"], {
+                    "path": str(self.inventory), "rows": {"demo-01": expected_row},
+                })
+
     def test_invalid_expected_changes_file_exits_with_input_error(self):
         snapshot = str(ROOT / "examples" / "valid.csv")
         empty = {"added": [], "removed": [], "owner_changed": []}

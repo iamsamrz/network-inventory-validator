@@ -141,7 +141,10 @@ jobs:
 ```
 
 The action shows expected, unexpected, and missing counts in the job
-summary. An unexpected or missing change fails the step with exit code
+summary. For a mismatch, the summary shows the approved and proposed owners
+and shows each affected site with a proposed CSV reference such as
+`inventory/proposed.csv:2`. It says when a site is absent from the proposed CSV.
+An unexpected or missing change fails the step with exit code
 `3`. The `handover-report` artifact contains the full JSON report even
 when the approval check fails. Set `artifact-name` to a distinct value if
 the same run checks several inventory pairs.

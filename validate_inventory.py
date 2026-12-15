@@ -14,26 +14,33 @@ CHANGE_FIELDS = {
 }
 
 
-def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
+def _read_inventory(path: Path) -> tuple[dict[str, str], list[str], dict[str, int]]:
     owners = {}
     issues = []
     first_seen = {}
+    row_starts = {}
     with path.open(encoding="utf-8-sig", newline="") as source:
-        reader = csv.DictReader(source, strict=True)
-        headers = reader.fieldnames or []
+        reader = csv.reader(source, strict=True)
+        headers = next(reader, [])
         if len(headers) != len(set(headers)):
-            return owners, ["CSV contains duplicate column names."]
+            return owners, ["CSV contains duplicate column names."], row_starts
         missing = {"site_id", "owner"} - set(headers)
         if missing:
-            return owners, [f"Missing required columns: {', '.join(sorted(missing))}."]
+            return owners, [f"Missing required columns: {', '.join(sorted(missing))}."], row_starts
         found_record = False
+        previous_end = reader.line_num
+        site_column = headers.index("site_id")
+        owner_column = headers.index("owner")
         for row in reader:
+            start = previous_end + 1
+            line = previous_end = reader.line_num
+            if not row:
+                continue
             found_record = True
-            line = reader.line_num
-            if None in row or any(value is None for value in row.values()):
+            if len(row) != len(headers):
                 issues.append(f"Line {line}: field count does not match the header.")
                 continue
-            site_id = row["site_id"].strip()
+            site_id = row[site_column].strip()
             if not site_id:
                 issues.append(f"Line {line}: missing site ID.")
             elif site_id in first_seen:
@@ -43,8 +50,9 @@ def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
                 )
             else:
                 first_seen[site_id] = line
+                row_starts[site_id] = start
 
-            owner = row["owner"].strip()
+            owner = row[owner_column].strip()
             if site_id:
                 owners[site_id] = owner
             if not owner:
@@ -52,6 +60,11 @@ def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
 
     if not found_record:
         issues.append("Inventory has no records.")
+    return owners, issues, row_starts
+
+
+def read_inventory(path: Path) -> tuple[dict[str, str], list[str]]:
+    owners, issues, _ = _read_inventory(path)
     return owners, issues
 
 
@@ -191,7 +204,7 @@ def main() -> int:
         if args.baseline is None:
             issues = validate(args.inventory)
         else:
-            proposed, issues = read_inventory(args.inventory)
+            proposed, issues, proposed_rows = _read_inventory(args.inventory)
             baseline, baseline_issues = read_inventory(args.baseline)
             issues = [
                 *(f"Proposed inventory: {issue}" for issue in issues),
@@ -225,11 +238,21 @@ def main() -> int:
         changes = compare_inventories(baseline, proposed)
         approval = check_expected_changes(changes, approved)
         if args.format == "json":
+            affected_sites = {
+                entry["site_id"]
+                for category in ("unexpected", "missing")
+                for entries in approval[category].values()
+                for entry in entries
+            }
             print(json.dumps({
                 "status": "changed" if any(changes.values()) else "unchanged",
                 "issues": [],
                 "changes": changes,
                 "approval": approval,
+                "proposed_csv": {
+                    "path": str(args.inventory),
+                    "rows": {site: proposed_rows.get(site) for site in sorted(affected_sites)},
+                },
             }))
         else:
             for label, group in approval.items():
