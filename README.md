@@ -104,6 +104,18 @@ To enable scope in the workflow below, add the optional
 `approval-scope: inventory/approval-scope.json` input. The action
 annotates the affected CSV row when present and uploads the JSON report.
 
+### Use approvals from the PR base commit
+
+The starter repository includes an opt-in
+[base-approved handover workflow](https://github.com/iamsamrz/inventory-handover-starter/blob/main/.github/workflows/base-approved-handover.yml).
+Apply the `base-approved-handover` label to an inventory pull request to run
+the check. The workflow reads the baseline CSV, approval JSON, and scope
+policy from the PR's base commit and the proposed CSV from the PR head.
+
+Review and merge approval or scope changes in a separate PR first. Then
+open or update the inventory PR against the updated base branch and apply
+the label. The job skips PRs without the label.
+
 ### Draft an approval file
 
 Use `--draft-expected-changes` to generate approval JSON from two valid
