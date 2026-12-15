@@ -4,7 +4,18 @@
 
 <!-- Add user-facing changes here. -->
 
-- The GitHub Action annotates approval mismatches on the proposed CSV row, or on the file when the site is absent. The run summary still gives the location when a row falls outside the pull request diff.
+## [v1.10.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.10.0) · 2026-12-15
+
+- The GitHub Action annotates each approval mismatch on the corresponding proposed CSV row. When a site is absent, it adds a file-level annotation. When the row is outside the pull request diff, the Actions run summary still shows its location.
+- Approval mismatches still exit with code `3` and upload the full `handover-report.json` in the `handover-report` artifact.
+
+### Wrong-owner example
+
+The fictional approval file approves a transfer of `demo-01` to **Field Engineering**. Set the proposed owner to **Security Operations** on line 2 of `inventory/proposed.csv`. The pull request displays this annotation on the changed row:
+
+> demo-01: approved: Field Engineering; proposed: Security Operations. inventory/proposed.csv:2
+
+The check fails with exit code `3`. Download `handover-report` from the Actions run to see the unexpected transfer, the missing approved transfer, and the proposed row reference.
 
 ## [v1.9.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.9.0) · 2026-12-15
 
