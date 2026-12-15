@@ -160,6 +160,39 @@ def check_expected_changes(changes: dict, approved: dict) -> dict:
     return result
 
 
+def read_approval_scope(path: Path) -> dict[str, set[str]]:
+    with path.open(encoding="utf-8-sig") as source:
+        scope = json.load(source, object_pairs_hook=unique_json_object)
+    if not isinstance(scope, dict):
+        raise ValueError("expected an object mapping site IDs to arrays of allowed change types")
+    for site, kinds in scope.items():
+        if not site or site != site.strip():
+            raise ValueError("site IDs must be nonempty and have no surrounding whitespace")
+        if not isinstance(kinds, list) or any(
+            not isinstance(kind, str) or kind not in CHANGE_FIELDS for kind in kinds
+        ):
+            raise ValueError(f"site {site!r} must list only added, removed, or owner_changed")
+        if len(set(kinds)) != len(kinds):
+            raise ValueError(f"site {site!r} lists a change type more than once")
+    return {site: set(kinds) for site, kinds in scope.items()}
+
+
+def check_approval_scope(changes: dict, scope: dict[str, set[str]]) -> list[dict]:
+    violations = []
+    for kind, entries in changes.items():
+        for entry in entries:
+            site = entry["site_id"]
+            allowed = scope.get(site)
+            if allowed is None:
+                reason = "site_not_allowed"
+            elif kind not in allowed:
+                reason = "change_type_not_allowed"
+            else:
+                continue
+            violations.append({"site_id": site, "change_type": kind, "reason": reason})
+    return violations
+
+
 def report_error(message: str, output_format: str) -> int:
     if output_format == "json":
         print(json.dumps({"status": "error", "issues": [message]}))
@@ -186,10 +219,16 @@ def main() -> int:
         help="Write a draft approval JSON file to standard output",
     )
     parser.add_argument(
+        "--approval-scope", type=Path, metavar="FILE",
+        help="Restrict changes to the site IDs and change types in this policy JSON",
+    )
+    parser.add_argument(
         "--format", choices=("text", "json"), default="text",
         help="Choose human-readable text or a machine-readable JSON report",
     )
     args = parser.parse_args()
+    if args.approval_scope is not None and args.expected_changes is None:
+        parser.error("--approval-scope requires --expected-changes")
     if args.baseline is None:
         if args.fail_on_change:
             parser.error("--fail-on-change requires --baseline")
@@ -237,6 +276,13 @@ def main() -> int:
             return report_error(f"Invalid expected-changes file: {error}", args.format)
         changes = compare_inventories(baseline, proposed)
         approval = check_expected_changes(changes, approved)
+        violations = []
+        if args.approval_scope is not None:
+            try:
+                scope = read_approval_scope(args.approval_scope)
+            except (OSError, ValueError) as error:
+                return report_error(f"Invalid approval-scope file: {error}", args.format)
+            violations = check_approval_scope(changes, scope)
         if args.format == "json":
             affected_sites = {
                 entry["site_id"]
@@ -244,7 +290,8 @@ def main() -> int:
                 for entries in approval[category].values()
                 for entry in entries
             }
-            print(json.dumps({
+            affected_sites.update(entry["site_id"] for entry in violations)
+            report = {
                 "status": "changed" if any(changes.values()) else "unchanged",
                 "issues": [],
                 "changes": changes,
@@ -253,12 +300,19 @@ def main() -> int:
                     "path": str(args.inventory),
                     "rows": {site: proposed_rows.get(site) for site in sorted(affected_sites)},
                 },
-            }))
+            }
+            if args.approval_scope is not None:
+                report["approval_scope"] = {"violations": violations}
+            print(json.dumps(report))
         else:
             for label, group in approval.items():
                 print(f"{label.capitalize()} changes")
                 print("\n".join(format_changes(group)) or "(none)")
-        return 3 if any(approval["unexpected"].values()) or any(approval["missing"].values()) else 0
+            for entry in violations:
+                reason = entry["reason"].replace("_", " ")
+                print(f"Outside approval scope: {entry['site_id']} ({entry['change_type']}, {reason})")
+        failed = violations or any(approval["unexpected"].values()) or any(approval["missing"].values())
+        return 3 if failed else 0
 
     if args.format == "json":
         changes = compare_inventories(baseline, proposed)

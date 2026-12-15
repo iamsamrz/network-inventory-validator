@@ -81,6 +81,29 @@ with `3`. Invalid inventories exit with `1`, and an unreadable or invalid
 approval file exits with `2`. Choose either `--expected-changes` or
 `--fail-on-change` for a given comparison.
 
+### Limit approvals to a handover scope
+
+Pass `--approval-scope FILE` with `--expected-changes` to enforce a separate
+allowlist. The [fictional scope](examples/approval-scope.json) permits only an
+ownership transfer for `demo-01`. The approval file must still match the actual
+transfer, including both owners.
+
+```json
+{
+  "demo-01": ["owner_changed"]
+}
+```
+
+Each key is a case-sensitive site ID. Allowed change types are `added`,
+`removed`, and `owner_changed`. An empty object allows no changes. A change
+outside the policy exits with code `3` even if it matches the approval file.
+With JSON output, `approval_scope.violations` provides the site ID, change type,
+and reason. An invalid policy exits with code `2`.
+
+Set the optional `approval-scope: inventory/approval-scope.json` input when
+using a version of the composite action that supports scope. The action
+annotates the affected CSV row when present and uploads the JSON report.
+
 ### Draft an approval file
 
 Use `--draft-expected-changes` to generate approval JSON from two valid

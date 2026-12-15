@@ -11,6 +11,9 @@ inputs:
   expected-changes:
     description: Path to the reviewed approval JSON in the caller's workspace.
     required: true
+  approval-scope:
+    description: Optional JSON mapping site IDs to allowed change types.
+    required: false
   artifact-name:
     description: Report artifact name. Use distinct names for multiple checks in one run.
     default: handover-report
@@ -27,6 +30,7 @@ runs:
         BASELINE: ${{ inputs.baseline }}
         PROPOSED: ${{ inputs.proposed }}
         EXPECTED_CHANGES: ${{ inputs.expected-changes }}
+        APPROVAL_SCOPE: ${{ inputs.approval-scope }}
       run: |
         if [[ -z "$BASELINE" || -z "$PROPOSED" || -z "$EXPECTED_CHANGES" ]]; then
           echo "::error::The baseline, proposed, and expected-changes inputs are required."
@@ -35,10 +39,14 @@ runs:
 
         report_dir=$(mktemp -d "$RUNNER_TEMP/inventory-handover.XXXXXX")
         report="$report_dir/handover-report.json"
+        scope_args=()
+        if [[ -n "$APPROVAL_SCOPE" ]]; then
+          scope_args+=(--approval-scope="$APPROVAL_SCOPE")
+        fi
         status=0
         python3 "$VALIDATOR_DIR/validate_inventory.py" \
           --baseline="$BASELINE" --expected-changes="$EXPECTED_CHANGES" \
-          --format json -- "$PROPOSED" > "$report" || status=$?
+          "${scope_args[@]}" --format json -- "$PROPOSED" > "$report" || status=$?
 
         if [[ -s "$report" ]]; then
           printf 'report-path=%s\n' "$report" >> "$GITHUB_OUTPUT"
@@ -65,6 +73,13 @@ runs:
             gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
           def command_property:
             command_data | gsub(","; "%2C") | gsub(":"; "%3A");
+          def location($csv; $row):
+            if $row == null then "Site absent from \($csv.path)"
+            else "\($csv.path):\($row)" end;
+          def annotation($csv; $row; $title; $message):
+            "::error file=\($csv.path | ltrimstr($workspace) | ltrimstr("./") | command_property)" +
+            (if $row == null then "" else ",line=\($row)" end) +
+            ",title=\($title)::\($message | command_data)";
 
           if has("approval") then
             .approval as $approval |
@@ -86,13 +101,19 @@ runs:
                 $csv.rows[$site] as $row |
                 ($approved[$site] | owner("No approved change")) as $approved_owner |
                 ($proposed[$site] | owner("No proposed change")) as $proposed_owner |
-                (if $row == null then "Site absent from \($csv.path)"
-                 else "\($csv.path):\($row)" end) as $location |
+                location($csv; $row) as $location |
                 ("| " + ([$site, $approved_owner, $proposed_owner, $location] | map(cell) | join(" | ")) + " |"),
-                ("::error file=\($csv.path | ltrimstr($workspace) | ltrimstr("./") | command_property)" +
-                 (if $row == null then "" else ",line=\($row)" end) +
-                 ",title=Handover approval mismatch::" +
-                 ("\($site): approved: \($approved_owner); proposed: \($proposed_owner). \($location)" | command_data)))
+                annotation($csv; $row; "Handover approval mismatch";
+                  "\($site): approved: \($approved_owner); proposed: \($proposed_owner). \($location)"))
+            else empty end),
+            (if has("approval_scope") then
+              .approval_scope.violations as $violations |
+              "- Approval scope violations: \($violations | length)",
+              ($violations[] |
+                $csv.rows[.site_id] as $row |
+                "\(.site_id): \(.change_type) (\(.reason | gsub("_"; " "))). \(location($csv; $row))" as $message |
+                ("  - " + ($message | cell)),
+                annotation($csv; $row; "Outside handover approval scope"; $message))
             else empty end)
           else
             "Comparison status: \(.status)"

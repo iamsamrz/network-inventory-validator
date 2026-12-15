@@ -300,6 +300,53 @@ class InventoryCLITests(unittest.TestCase):
         self.assertEqual(missing.returncode, 2)
         self.assertIn("Invalid expected-changes file", missing.stderr)
 
+    def test_approval_scope_enforces_site_and_change_type_even_with_exact_approval(self):
+        baseline = self.inventory.with_name("baseline.csv")
+        baseline.write_text("site_id,owner\ndemo-01,Previous\ndemo-02,Previous\n")
+        approval = self.inventory.with_name("approval.json")
+        scope = self.inventory.with_name("scope.json")
+        scope.write_text('{"demo-01":["owner_changed"],"demo-03":["owner_changed"]}')
+        options = [
+            str(self.inventory), "--baseline", str(baseline),
+            "--expected-changes", str(approval), "--approval-scope", str(scope),
+        ]
+        for other_rows, expected in [
+            ("demo-02,Previous\n", []),
+            ("demo-02,New\ndemo-03,New\n", [
+                {"site_id": "demo-03", "change_type": "added", "reason": "change_type_not_allowed"},
+                {"site_id": "demo-02", "change_type": "owner_changed", "reason": "site_not_allowed"},
+            ]),
+        ]:
+            with self.subTest(violations=expected):
+                self.inventory.write_text("site_id,owner\ndemo-01,New\n" + other_rows)
+                draft = self.run_cli(*options[:3], "--draft-expected-changes")
+                self.assertEqual(draft.returncode, 0, draft.stderr)
+                approval.write_text(draft.stdout)
+                result = self.run_cli(*options, "--format", "json")
+                self.assertEqual(result.returncode, 3 if expected else 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["approval_scope"]["violations"], expected)
+                self.assertEqual(report["proposed_csv"]["rows"], {"demo-02": 3, "demo-03": 4} if expected else {})
+                self.assertFalse(any(report["approval"]["unexpected"].values()))
+                if expected:
+                    text = self.run_cli(*options)
+                    self.assertIn("Outside approval scope: demo-02", text.stdout)
+
+    def test_approval_scope_rejects_invalid_policies(self):
+        baseline = str(ROOT / "examples" / "valid.csv")
+        proposed = str(ROOT / "examples" / "proposed.csv")
+        approval = str(ROOT / "examples" / "expected-changes.json")
+        options = [proposed, "--baseline", baseline, "--approval-scope", str(self.inventory)]
+        self.assertEqual(self.run_cli(*options).returncode, 2)
+        for policy in ["[]", '{" ":[]}', '{"demo-01":true}', '{"demo-01":[[]]}',
+                       '{"demo-01":["transfer"]}', '{"demo-01":["removed","removed"]}',
+                       '{"demo-01":[],"demo-01":[]}']:
+            with self.subTest(policy=policy):
+                self.inventory.write_text(policy)
+                result = self.run_cli(*options, "--expected-changes", approval, "--format", "json")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Invalid approval-scope file", json.loads(result.stdout)["issues"][0])
+
     def test_expected_changes_rejects_incompatible_usage(self):
         snapshot = str(ROOT / "examples" / "valid.csv")
         options = ["--expected-changes", str(ROOT / "examples" / "expected-changes.json")]

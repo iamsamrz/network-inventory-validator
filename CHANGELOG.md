@@ -4,6 +4,8 @@
 
 <!-- Add user-facing changes here. -->
 
+- Add opt-in approval scope rules by site ID and change type. Scope violations exit with code `3` and appear in the GitHub Action annotations, summary, and JSON artifact.
+
 ## [v1.10.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.10.0) · 2026-12-15
 
 - The GitHub Action annotates each approval mismatch on the corresponding proposed CSV row. When a site is absent, it adds a file-level annotation. When the row is outside the pull request diff, the Actions run summary still shows its location.
