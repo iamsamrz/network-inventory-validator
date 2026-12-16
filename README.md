@@ -193,7 +193,7 @@ jobs:
           git show "$BASE_SHA:inventory/expected-changes.json" > "$RUNNER_TEMP/base-policy/approvals.json"
           git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
       - name: Check handover policy
-        uses: iamsamrz/network-inventory-validator/policy-check@ae85f2a9bcb901b708a104c675f287785e89cf9c # v1.12.0
+        uses: iamsamrz/network-inventory-validator/policy-check@65a6ed4c765d2d612bc15504cffe3eba7460c7b7 # v1.12.1
         with:
           base-approvals: ${{ runner.temp }}/base-policy/approvals.json
           base-scope: ${{ runner.temp }}/base-policy/scope.json
