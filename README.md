@@ -4,7 +4,7 @@
 
 A Python command-line tool that checks a site inventory before it goes to network operations. It catches duplicate site IDs, missing owners, and malformed rows in CSV exports.
 
-[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Check approval policy changes](#reuse-the-policy-only-check) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
+[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Try Warn and Strict policy review](https://www.samzemeer.com/#policy-review) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Check approval policy changes](#reuse-the-policy-only-check) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
 
 See the [changelog](CHANGELOG.md) for changes by release.
 
