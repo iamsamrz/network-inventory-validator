@@ -4,6 +4,12 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.12.1](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.12.1) · 2026-12-15
+
+- Report deeply nested or invalid Unicode policy JSON as invalid input instead of crashing.
+- Write a JSON report and Actions summary when the reusable policy check receives an unsupported mode.
+- Include base policy errors in the JSON report and identify when warning mode skipped the least-privilege comparison because the base scope was invalid.
+
 ## [v1.12.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.12.0) · 2026-12-15
 
 - Add a reusable policy check action that validates approval and scope files, summarizes changes from the pull request base, and uploads `policy-report.json`.
