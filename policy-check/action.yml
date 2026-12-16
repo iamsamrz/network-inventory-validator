@@ -19,6 +19,10 @@ inputs:
   artifact-name:
     description: Artifact name for the JSON report.
     default: handover-policy-report
+outputs:
+  exit-code:
+    description: Exit code returned by the policy checker.
+    value: ${{ steps.policy.outputs.exit-code }}
 runs:
   using: composite
   steps:
@@ -42,6 +46,7 @@ runs:
           --proposed-approvals="$PROPOSED_APPROVALS" --proposed-scope="$PROPOSED_SCOPE" \
           --mode="$SCOPE_MODE" --report="$report" || result=$?
         if [[ -s "$report" ]]; then printf 'report=%s\n' "$report" >> "$GITHUB_OUTPUT"; fi
+        printf 'exit-code=%s\n' "$result" >> "$GITHUB_OUTPUT"
         exit "$result"
 
     - name: Upload the policy report
