@@ -54,11 +54,20 @@ jobs:
           proposed-approvals: ${{ runner.temp }}/policy-fixtures/proposed-approvals.json
           proposed-scope: ${{ runner.temp }}/policy-fixtures/proposed-scope.json
           mode: ${{ matrix.case.mode }}
-          artifact-name: handover-policy-report-${{ matrix.case.name }}
+          artifact-name: handover-policy-report-${{ matrix.case.name }}-attempt-${{ github.run_attempt }}
+      - name: Require the uploaded report ID
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.policy.outputs.artifact-id }}
+        run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::The policy check did not upload a report artifact."
+            exit 1
+          fi
       - name: Download the uploaded JSON report
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: handover-policy-report-${{ matrix.case.name }}
+          artifact-ids: ${{ steps.policy.outputs.artifact-id }}
           path: ${{ runner.temp }}/policy-result
       - name: Verify the exit code and report
         shell: bash
