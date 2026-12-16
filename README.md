@@ -194,7 +194,7 @@ jobs:
           git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
       - name: Check handover policy
         id: policy
-        uses: iamsamrz/network-inventory-validator/policy-check@73ce4cf2022b31fe6bbc92812ecf998947ae080a # v1.14.0
+        uses: iamsamrz/network-inventory-validator/policy-check@27b7ae820a46129fbbba19df44a48caaeab4c055 # v1.15.0
         with:
           base-approvals: ${{ runner.temp }}/base-policy/approvals.json
           base-scope: ${{ runner.temp }}/base-policy/scope.json
@@ -234,7 +234,7 @@ used both outputs to confirm a strict-mode pass and download the
 
 ### Review policy changes locally
 
-Run these commands from a checkout of v1.14.0. The fictional proposal grants permission to remove `demo-02` without an exact removal approval.
+Run these commands from a checkout of v1.15.0. The fictional proposal grants permission to remove `demo-02` without an exact removal approval.
 
 ```sh
 demo_dir=$(mktemp -d)
@@ -261,7 +261,7 @@ Warning mode exits with code `0` and reports `passed`. Strict mode exits with co
 
 #### Preview policy fixes
 
-With a checkout that supports `--preview-fixes`, add the flag to either local command above.
+Add `--preview-fixes` to either local command above.
 The preview leaves all four policy files untouched and keeps the same validation
 exit code. If you pass `--report`, use a separate output path. The JSON report
 includes a `suggested_fixes` array only when the flag is enabled.
@@ -273,7 +273,54 @@ includes a `suggested_fixes` array only when the flag is enabled.
 - For malformed JSON, correct the reported file at the parser's line and column.
   Review the surrounding JSON before editing it.
 
-After editing a policy, rerun the checker with `--mode strict`.
+Run this example from the repository root at v1.15.0. It creates fictional policies in a temporary directory, previews the extra `demo-02` permission, and applies the suggested removal to that temporary file. The unrelated `demo-01` permission stays in place.
+
+```sh
+(
+  set -eu
+  demo_dir=$(mktemp -d)
+  trap 'rm -rf "$demo_dir"' EXIT
+  printf '%s\n' '{"added":[],"removed":[],"owner_changed":[]}' > "$demo_dir/approvals.json"
+  printf '%s\n' '{"demo-01":["added"]}' > "$demo_dir/base-scope.json"
+  printf '%s\n' '{"demo-01":["added"],"demo-02":["removed"]}' > "$demo_dir/proposed-scope.json"
+
+  review_policy() {
+    python3 policy-check/check.py \
+      --base-approvals "$demo_dir/approvals.json" \
+      --base-scope "$demo_dir/base-scope.json" \
+      --proposed-approvals "$demo_dir/approvals.json" \
+      --proposed-scope "$demo_dir/proposed-scope.json" \
+      --mode strict "$@"
+  }
+
+  status=0
+  review_policy --preview-fixes --report "$demo_dir/preview.json" || status=$?
+  test "$status" -eq 3
+
+  python3 - "$demo_dir" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+preview = json.loads((root / "preview.json").read_text())
+fix, = preview["suggested_fixes"]
+assert (fix["reason"], fix["site_id"], fix["change_type"]) == (
+    "extra_permission", "demo-02", "removed",
+)
+assert fix["options"][0]["action"] == "remove_scope_permission"
+scope_path = root / "proposed-scope.json"
+scope = json.loads(scope_path.read_text())
+scope["demo-02"].remove("removed")
+assert scope["demo-01"] == ["added"]
+scope_path.write_text(json.dumps(scope, indent=2) + "\n")
+PY
+
+  review_policy
+)
+```
+
+The first check exits `3` and previews the removal. The final Strict check exits `0`.
 
 ### Draft an approval file
 
