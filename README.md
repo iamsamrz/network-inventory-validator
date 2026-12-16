@@ -4,7 +4,7 @@
 
 A Python command-line tool that checks a site inventory before it goes to network operations. It catches duplicate site IDs, missing owners, and malformed rows in CSV exports.
 
-[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Try Warn and Strict policy review](https://www.samzemeer.com/#policy-review) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Check approval policy changes](#reuse-the-policy-only-check) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
+[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Try the policy fix sample](https://www.samzemeer.com/?policy-sample=extra-permission#policy-review) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Check approval policy changes](#reuse-the-policy-only-check) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
 
 See the [changelog](CHANGELOG.md) for changes by release.
 
@@ -260,6 +260,8 @@ python3 policy-check/check.py \
 Warning mode exits with code `0` and reports `passed`. Strict mode exits with code `3` and reports `failed`. Both JSON files list `demo-02` and `removed` under `extra_permissions`.
 
 #### Preview policy fixes
+
+[Open the sample in My policy files](https://www.samzemeer.com/?policy-sample=extra-permission#policy-review) to run Strict with fictional data. Choose **Remove extra permissions and rerun**, then **Download edited scope**.
 
 Add `--preview-fixes` to either local command above.
 The preview leaves all four policy files untouched and keeps the same validation
