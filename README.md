@@ -194,7 +194,7 @@ jobs:
           git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
       - name: Check handover policy
         id: policy
-        uses: iamsamrz/network-inventory-validator/policy-check@c8b39a9cdf56705a8194c86a8e6ae9eef087e92c # v1.13.0
+        uses: iamsamrz/network-inventory-validator/policy-check@73ce4cf2022b31fe6bbc92812ecf998947ae080a # v1.14.0
         with:
           base-approvals: ${{ runner.temp }}/base-policy/approvals.json
           base-scope: ${{ runner.temp }}/base-policy/scope.json
@@ -234,27 +234,30 @@ used both outputs to confirm a strict-mode pass and download the
 
 ### Review policy changes locally
 
-From a checkout of the validator, pass the base and proposed policy files
-to the same checker used by the GitHub Action:
+Run these commands from a checkout of v1.14.0. The fictional proposal grants permission to remove `demo-02` without an exact removal approval.
 
 ```sh
+demo_dir=$(mktemp -d)
+printf '%s\n' '{"added":[],"removed":[],"owner_changed":[]}' > "$demo_dir/approvals.json"
+printf '%s\n' '{}' > "$demo_dir/base-scope.json"
+printf '%s\n' '{"demo-02":["removed"]}' > "$demo_dir/proposed-scope.json"
+
 python3 policy-check/check.py \
-  --base-approvals base/expected-changes.json \
-  --base-scope base/approval-scope.json \
-  --proposed-approvals proposed/expected-changes.json \
-  --proposed-scope proposed/approval-scope.json \
-  --mode strict --report policy-report.json
+  --base-approvals "$demo_dir/approvals.json" \
+  --base-scope "$demo_dir/base-scope.json" \
+  --proposed-approvals "$demo_dir/approvals.json" \
+  --proposed-scope "$demo_dir/proposed-scope.json" \
+  --mode warn --report "$demo_dir/warn-report.json"
+
+python3 policy-check/check.py \
+  --base-approvals "$demo_dir/approvals.json" \
+  --base-scope "$demo_dir/base-scope.json" \
+  --proposed-approvals "$demo_dir/approvals.json" \
+  --proposed-scope "$demo_dir/proposed-scope.json" \
+  --mode strict --report "$demo_dir/strict-report.json"
 ```
 
-Replace the example paths with files from the two revisions you want to
-compare. Omit a base input when that policy is new. The terminal displays
-added and removed approvals and scope permissions, plus any inconsistencies.
-`--report` optionally writes the same JSON format as the Actions artifact.
-
-The default `warn` mode flags newly granted scope without an exact approval.
-Use `strict` to reject those permissions. The check exits with code `0` on
-success, `2` for invalid input or an output write failure, and `3` for a
-policy violation.
+Warning mode exits with code `0` and reports `passed`. Strict mode exits with code `3` and reports `failed`. Both JSON files list `demo-02` and `removed` under `extra_permissions`.
 
 ### Draft an approval file
 
