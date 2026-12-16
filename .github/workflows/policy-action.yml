@@ -1,0 +1,91 @@
+name: Policy action integration
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  policy-action:
+    name: Policy action (${{ matrix.case.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - {name: removal-strict, mode: strict, exit-code: '0', status: passed}
+          - {name: extra-warn, mode: warn, exit-code: '0', status: passed}
+          - {name: extra-strict, mode: strict, exit-code: '3', status: failed}
+          - {name: invalid, mode: warn, exit-code: '2', status: invalid}
+    steps:
+      - name: Check out the action
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare fictional policies
+        shell: bash
+        env:
+          CASE: ${{ matrix.case.name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/policy-fixtures"
+          cd "$RUNNER_TEMP/policy-fixtures"
+          printf '%s\n' '{"added":[],"removed":[],"owner_changed":[]}' > base-approvals.json
+          printf '%s\n' '{}' > base-scope.json
+          cp base-approvals.json proposed-approvals.json
+          case "$CASE" in
+            removal-strict)
+              printf '%s\n' '{"added":[],"removed":[{"site_id":"demo-02","previous_owner":"Field Engineering"}],"owner_changed":[]}' > proposed-approvals.json
+              printf '%s\n' '{"demo-02":["removed"]}' > proposed-scope.json
+              ;;
+            extra-*)
+              printf '%s\n' '{"demo-02":["removed"]}' > proposed-scope.json
+              ;;
+            invalid)
+              printf '%s\n' '{"\ud800":["removed"]}' > proposed-scope.json
+              ;;
+          esac
+      - name: Run the reusable policy check
+        id: policy
+        continue-on-error: true
+        uses: ./policy-check
+        with:
+          base-approvals: ${{ runner.temp }}/policy-fixtures/base-approvals.json
+          base-scope: ${{ runner.temp }}/policy-fixtures/base-scope.json
+          proposed-approvals: ${{ runner.temp }}/policy-fixtures/proposed-approvals.json
+          proposed-scope: ${{ runner.temp }}/policy-fixtures/proposed-scope.json
+          mode: ${{ matrix.case.mode }}
+          artifact-name: handover-policy-report-${{ matrix.case.name }}
+      - name: Download the uploaded JSON report
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: handover-policy-report-${{ matrix.case.name }}
+          path: ${{ runner.temp }}/policy-result
+      - name: Verify the exit code and report
+        shell: bash
+        env:
+          CASE: ${{ matrix.case.name }}
+          MODE: ${{ matrix.case.mode }}
+          EXPECTED_EXIT: ${{ matrix.case.exit-code }}
+          EXPECTED_STATUS: ${{ matrix.case.status }}
+          ACTUAL_EXIT: ${{ steps.policy.outputs.exit-code }}
+          OUTCOME: ${{ steps.policy.outcome }}
+        run: |
+          printf 'Policy action exit code: %s\n' "$ACTUAL_EXIT"
+          test "$ACTUAL_EXIT" = "$EXPECTED_EXIT"
+          if [[ "$EXPECTED_EXIT" == 0 ]]; then
+            test "$OUTCOME" = success
+          else
+            test "$OUTCOME" = failure
+          fi
+          jq -e --arg mode "$MODE" --arg status "$EXPECTED_STATUS" --arg case "$CASE" '
+            .mode == $mode and .status == $status and
+            (if $case == "removal-strict" then
+               .missing_permissions == [] and .extra_permissions == [] and
+               (.changes.approvals.added | any(.site_id == "demo-02" and .change_type == "removed" and .previous_owner == "Field Engineering"))
+             elif $case == "invalid" then
+               (.issues | any(contains("proposed-scope.json") and contains("surrogates not allowed")))
+             else
+               .missing_permissions == [] and
+               .extra_permissions == [{"site_id":"demo-02","change_type":"removed"}]
+             end)
+          ' "$RUNNER_TEMP/policy-result/policy-report.json"
