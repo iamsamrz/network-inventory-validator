@@ -4,6 +4,38 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.14.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.14.0) · 2026-12-16
+
+- Run the policy checker locally to compare base and proposed approval and scope files. The terminal summary and optional JSON report use the same rules as the GitHub Action.
+- Run in `warn` mode by default or choose `strict` to reject newly granted permissions without exact approvals.
+
+### Local policy review example
+
+Run these commands from a checkout of v1.14.0. The fictional proposal grants permission to remove `demo-02` without an exact removal approval.
+
+```sh
+demo_dir=$(mktemp -d)
+printf '%s\n' '{"added":[],"removed":[],"owner_changed":[]}' > "$demo_dir/approvals.json"
+printf '%s\n' '{}' > "$demo_dir/base-scope.json"
+printf '%s\n' '{"demo-02":["removed"]}' > "$demo_dir/proposed-scope.json"
+
+python3 policy-check/check.py \
+  --base-approvals "$demo_dir/approvals.json" \
+  --base-scope "$demo_dir/base-scope.json" \
+  --proposed-approvals "$demo_dir/approvals.json" \
+  --proposed-scope "$demo_dir/proposed-scope.json" \
+  --mode warn --report "$demo_dir/warn-report.json"
+
+python3 policy-check/check.py \
+  --base-approvals "$demo_dir/approvals.json" \
+  --base-scope "$demo_dir/base-scope.json" \
+  --proposed-approvals "$demo_dir/approvals.json" \
+  --proposed-scope "$demo_dir/proposed-scope.json" \
+  --mode strict --report "$demo_dir/strict-report.json"
+```
+
+Warning mode exits with code `0` and reports `passed`. Strict mode exits with code `3` and reports `failed`. Both JSON files list `demo-02` and `removed` under `extra_permissions`.
+
 ## [v1.13.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.13.0) · 2026-12-15
 
 - The reusable policy check exposes `exit-code`, the validator process's exit status, and `artifact-id`, the ID returned by the JSON report upload. A missing upload leaves `artifact-id` empty.
