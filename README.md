@@ -138,6 +138,15 @@ lists `demo-02` and `owner_changed` under **Policy consistency**. Add the
 matching permission if the transfer is in scope, or remove the approval
 if it should stay outside the scope.
 
+The **Least-privilege warning** lists newly granted scope permissions that
+have no matching exact approval. In the
+[extra-permission example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49680080814),
+the PR approves the `demo-02` ownership transfer and grants both
+`owner_changed` and `removed`. The extra `removed` permission produces a
+warning, and the check passes. Omitting `owner_changed` for the approved
+transfer still fails the **Policy consistency** check, as shown in the
+missing-scope example above.
+
 Review and merge the policy-only PR first. Then open or update the inventory
 PR against the updated base branch and apply the `base-approved-handover` label.
 The base-approved job skips PRs without the label.
