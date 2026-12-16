@@ -232,6 +232,30 @@ used both outputs to confirm a strict-mode pass and download the
 [Warning-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684438323) ·
 [Strict-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684481721)
 
+### Review policy changes locally
+
+From a checkout of the validator, pass the base and proposed policy files
+to the same checker used by the GitHub Action:
+
+```sh
+python3 policy-check/check.py \
+  --base-approvals base/expected-changes.json \
+  --base-scope base/approval-scope.json \
+  --proposed-approvals proposed/expected-changes.json \
+  --proposed-scope proposed/approval-scope.json \
+  --mode strict --report policy-report.json
+```
+
+Replace the example paths with files from the two revisions you want to
+compare. Omit a base input when that policy is new. The terminal displays
+added and removed approvals and scope permissions, plus any inconsistencies.
+`--report` optionally writes the same JSON format as the Actions artifact.
+
+The default `warn` mode flags newly granted scope without an exact approval.
+Use `strict` to reject those permissions. The check exits with code `0` on
+success, `2` for invalid input or an output write failure, and `3` for a
+policy violation.
+
 ### Draft an approval file
 
 Use `--draft-expected-changes` to generate approval JSON from two valid

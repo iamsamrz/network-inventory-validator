@@ -51,7 +51,7 @@ def main():
     parser.add_argument("--proposed-approvals", type=Path, required=True)
     parser.add_argument("--proposed-scope", type=Path, required=True)
     parser.add_argument("--mode", default="warn", help="warn or strict")
-    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--report", type=Path, help="Write the JSON policy report to this path")
     args = parser.parse_args()
     strict_scope = args.mode == "strict"
     report = {"mode": args.mode, "changes": {}, "issues": []}
@@ -130,7 +130,11 @@ def main():
         extra_permissions = sorted(scope - base_scope - approved_permissions)
         if extra_permissions:
             if not strict_scope:
-                print("::warning title=Handover least privilege::New scope permissions have no matching exact approval. See the policy summary.")
+                message = "New scope permissions have no matching exact approval. See the policy summary."
+                if os.environ.get("GITHUB_STEP_SUMMARY"):
+                    print(f"::warning title=Handover least privilege::{message}")
+                else:
+                    print(f"Warning: {message}", file=sys.stderr)
             heading = "Least-privilege violation" if strict_scope else "Least-privilege warning"
             summary.extend([
                 "",
@@ -162,9 +166,19 @@ def main():
 
 def write_results(path, report, summary, code):
     report["status"] = {0: "passed", 2: "invalid", 3: "failed"}[code]
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as destination:
-        destination.write("\n".join(summary) + "\n")
+    summary_text = "\n".join(summary) + "\n"
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    try:
+        if path is not None:
+            path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if summary_path:
+            with Path(summary_path).open("a", encoding="utf-8") as destination:
+                destination.write(summary_text)
+        else:
+            print(summary_text, end="")
+    except OSError as error:
+        print(f"Could not write policy check output: {error}", file=sys.stderr)
+        return 2
     return code
 
 
