@@ -129,6 +129,15 @@ permission for `demo-02`. The
 shows one addition under **Exact approvals** and another under **Scope
 permissions**.
 
+The starter also checks that every exact approval in a policy-only PR has
+a matching site ID and change type in the scope. If the approval JSON lists
+a `demo-02` ownership transfer but the scope omits `owner_changed` for
+`demo-02`, the check fails. The
+[missing-scope example run](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49679359356)
+lists `demo-02` and `owner_changed` under **Policy consistency**. Add the
+matching permission if the transfer is in scope, or remove the approval
+if it should stay outside the scope.
+
 Review and merge the policy-only PR first. Then open or update the inventory
 PR against the updated base branch and apply the `base-approved-handover` label.
 The base-approved job skips PRs without the label.
