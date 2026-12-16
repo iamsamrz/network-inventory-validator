@@ -159,6 +159,19 @@ Review and merge the policy-only PR first. Then open or update the inventory
 PR against the updated base branch and apply the `base-approved-handover` label.
 The base-approved job skips PRs without the label.
 
+### Reuse the policy-only check
+
+Use the [policy check action](policy-check/action.yml) at
+`iamsamrz/network-inventory-validator/policy-check`, pinned to a commit
+that includes it. Pass `base-approvals`, `base-scope`, `proposed-approvals`,
+and `proposed-scope` as file paths. Omit a base input when its policy is new.
+The calling workflow supplies the base files and decides when a PR is policy-only.
+
+The action writes the policy changes and consistency results to the Actions
+summary and uploads `policy-report.json` in the `handover-policy-report`
+artifact. Use `mode: strict` to reject new scope permissions without exact
+approvals. The default `warn` mode reports those permissions as warnings.
+
 ### Draft an approval file
 
 Use `--draft-expected-changes` to generate approval JSON from two valid
