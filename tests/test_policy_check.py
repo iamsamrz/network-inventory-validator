@@ -105,3 +105,95 @@ class PolicyCheckTests(unittest.TestCase):
         strict, report = self.run_policy_check("--base-scope", str(base_scope), "--mode", "strict")
         self.assertEqual(strict.returncode, 3, strict.stderr)
         self.assertEqual(report["extra_permissions"], [{"site_id": "demo-02", "change_type": "removed"}])
+
+    def test_preview_scope_edits_make_strict_pass_without_changing_other_entries(self):
+        base_scope = self.scope.with_name("base-scope.json")
+        base_scope.write_text('{"demo-01":["added"],"demo-02":["owner_changed"]}', encoding="utf-8")
+        approvals = {
+            "added": [{"site_id": "demo-01", "owner": "Network Operations"}],
+            "removed": [{"site_id": "demo-03", "previous_owner": "Field Engineering"}],
+            "owner_changed": [],
+        }
+        scope = {"demo-01": ["added"], "demo-02": ["owner_changed", "removed"], "demo-03": []}
+        self.approvals.write_text(json.dumps(approvals), encoding="utf-8")
+        self.scope.write_text(json.dumps(scope), encoding="utf-8")
+        originals = {path: path.read_bytes() for path in (self.approvals, self.scope, base_scope)}
+        strict = ("--base-scope", str(base_scope), "--mode", "strict")
+
+        preview, report = self.run_policy_check(*strict, "--preview-fixes")
+        self.assertEqual(preview.returncode, 3, preview.stderr)
+        self.assertEqual(originals, {path: path.read_bytes() for path in originals})
+        missing, extra = report["suggested_fixes"]
+        self.assertEqual((missing["reason"], missing["site_id"]), ("missing_scope", "demo-03"))
+        self.assertEqual((extra["reason"], extra["site_id"]), ("extra_permission", "demo-02"))
+        self.assertEqual(missing["options"][0], {
+            "action": "add_scope_permission", "path": str(self.scope),
+        })
+        self.assertEqual(missing["options"][1], {
+            "action": "remove_exact_approval", "path": str(self.approvals),
+            "approval": approvals["removed"][0],
+        })
+        self.assertEqual(extra["options"], [{"action": "remove_scope_permission", "path": str(self.scope)}])
+        self.assertIn("Suggested policy edits", self.summary.read_text(encoding="utf-8"))
+
+        # Try each missing-scope choice independently, with the same extra permission removed.
+        for keep_approval in (True, False):
+            with self.subTest(keep_approval=keep_approval):
+                edited_scope = json.loads(originals[self.scope])
+                edited_approvals = json.loads(originals[self.approvals])
+                edited_scope[extra["site_id"]].remove(extra["change_type"])
+                if keep_approval:
+                    edited_scope[missing["site_id"]].append(missing["change_type"])
+                else:
+                    edited_approvals[missing["change_type"]].remove(missing["options"][1]["approval"])
+                self.scope.write_text(json.dumps(edited_scope), encoding="utf-8")
+                self.approvals.write_text(json.dumps(edited_approvals), encoding="utf-8")
+                passed, plain_report = self.run_policy_check(*strict)
+                self.assertEqual(passed.returncode, 0, passed.stderr)
+                self.assertNotIn("suggested_fixes", plain_report)
+                self.assertEqual(edited_scope, {
+                    "demo-01": ["added"], "demo-02": ["owner_changed"],
+                    "demo-03": ["removed"] if keep_approval else [],
+                })
+                self.assertEqual(edited_approvals, {
+                    **approvals, "removed": approvals["removed"] if keep_approval else [],
+                })
+                self.assertEqual(base_scope.read_bytes(), originals[base_scope])
+
+    def test_preview_locates_malformed_json_and_manual_repair_passes_strict(self):
+        self.approvals.write_text(
+            '{"added":[{"site_id":"demo-01","owner":"Network Operations"}],'
+            '"removed":[{"site_id":"demo-02","previous_owner":"Field Engineering"}],'
+            '"owner_changed":[]}', encoding="utf-8",
+        )
+        malformed = '{\n  "demo-01": ["added"]\n  "demo-02": ["removed"]\n}\n'
+        self.scope.write_text(malformed, encoding="utf-8")
+        approvals = self.approvals.read_bytes()
+
+        invalid, report = self.run_policy_check("--mode", "strict", "--preview-fixes")
+        self.assertEqual(invalid.returncode, 2, invalid.stderr)
+        self.assertEqual(self.scope.read_text(encoding="utf-8"), malformed)
+        fix, = report["suggested_fixes"]
+        diagnostic, = fix["options"]
+        self.assertEqual((fix["reason"], diagnostic["action"]), ("invalid_policy", "repair_policy_file"))
+        self.assertEqual(diagnostic["path"], str(self.scope))
+        self.assertEqual((diagnostic["line"], diagnostic["column"]), (3, 3))
+
+        lines = malformed.splitlines(keepends=True)
+        lines[diagnostic["line"] - 2] = lines[diagnostic["line"] - 2].rstrip("\n") + ",\n"
+        self.scope.write_text("".join(lines), encoding="utf-8")
+        repaired, _ = self.run_policy_check("--mode", "strict")
+        self.assertEqual(repaired.returncode, 0, repaired.stderr)
+        self.assertEqual(json.loads(self.scope.read_text(encoding="utf-8")), {
+            "demo-01": ["added"], "demo-02": ["removed"],
+        })
+        self.assertEqual(self.approvals.read_bytes(), approvals)
+
+    def test_preview_rejects_a_report_that_would_overwrite_a_policy(self):
+        original = self.approvals.read_bytes()
+        alias = self.report
+        os.link(self.approvals, alias)
+        result = self.run_checker("--preview-fixes", "--report", str(alias))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("separate path", result.stderr)
+        self.assertEqual(self.approvals.read_bytes(), original)

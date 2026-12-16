@@ -259,6 +259,22 @@ python3 policy-check/check.py \
 
 Warning mode exits with code `0` and reports `passed`. Strict mode exits with code `3` and reports `failed`. Both JSON files list `demo-02` and `removed` under `extra_permissions`.
 
+#### Preview policy fixes
+
+With a checkout that supports `--preview-fixes`, add the flag to either local command above.
+The preview leaves all four policy files untouched and keeps the same validation
+exit code. If you pass `--report`, use a separate output path. The JSON report
+includes a `suggested_fixes` array only when the flag is enabled.
+
+- For an extra permission, remove only the listed change type from that site's
+  scope entry.
+- For missing scope, add the matching permission if the change is intended or
+  remove the listed exact approval if it is not.
+- For malformed JSON, correct the reported file at the parser's line and column.
+  Review the surrounding JSON before editing it.
+
+After editing a policy, rerun the checker with `--mode strict`.
+
 ### Draft an approval file
 
 Use `--draft-expected-changes` to generate approval JSON from two valid
