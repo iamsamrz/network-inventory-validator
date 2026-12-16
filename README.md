@@ -229,8 +229,8 @@ You can also download **handover-policy-report** from the run's **Artifacts**.
 The [verified v1.13.0 starter run](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49695111676)
 used both outputs to confirm a strict-mode pass and download the
 `demo-02` removal report.
-[Warning-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684438323) ·
-[Strict-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684481721)
+[Warning-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49806800995) ·
+[Strict-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49806889527)
 
 ### Review policy changes locally
 
