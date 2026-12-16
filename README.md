@@ -4,7 +4,7 @@
 
 A Python command-line tool that checks a site inventory before it goes to network operations. It catches duplicate site IDs, missing owners, and malformed rows in CSV exports.
 
-[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
+[Try the live demo](https://www.samzemeer.com/#handover-demo) · [Add the GitHub Action](#use-the-reusable-handover-action) · [Check approval policy changes](#reuse-the-policy-only-check) · [Try the starter repository](https://github.com/iamsamrz/inventory-handover-starter)
 
 See the [changelog](CHANGELOG.md) for changes by release.
 
@@ -161,16 +161,59 @@ The base-approved job skips PRs without the label.
 
 ### Reuse the policy-only check
 
-Use the [policy check action](policy-check/action.yml) at
-`iamsamrz/network-inventory-validator/policy-check`, pinned to a commit
-that includes it. Pass `base-approvals`, `base-scope`, `proposed-approvals`,
-and `proposed-scope` as file paths. Omit a base input when its policy is new.
-The calling workflow supplies the base files and decides when a PR is policy-only.
+Add this workflow as `.github/workflows/handover-policy.yml` to validate
+changes to the starter's approval and scope files. The checkout includes the
+history needed to read both policy files from the exact PR base commit. The
+proposed policy files come from the checked-out PR. This workflow checks
+policy files alongside any existing inventory comparison.
 
-The action writes the policy changes and consistency results to the Actions
-summary and uploads `policy-report.json` in the `handover-policy-report`
-artifact. Use `mode: strict` to reject new scope permissions without exact
-approvals. The default `warn` mode reports those permissions as warnings.
+```yaml
+name: Check handover policy
+on:
+  pull_request:
+    paths:
+      - inventory/expected-changes.json
+      - inventory/approval-scope.json
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read policies from the PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/base-policy"
+          git show "$BASE_SHA:inventory/expected-changes.json" > "$RUNNER_TEMP/base-policy/approvals.json"
+          git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
+      - name: Check handover policy
+        uses: iamsamrz/network-inventory-validator/policy-check@ae85f2a9bcb901b708a104c675f287785e89cf9c # v1.12.0
+        with:
+          base-approvals: ${{ runner.temp }}/base-policy/approvals.json
+          base-scope: ${{ runner.temp }}/base-policy/scope.json
+          proposed-approvals: inventory/expected-changes.json
+          proposed-scope: inventory/approval-scope.json
+          mode: warn
+```
+
+This example assumes both policies already exist on the base branch. For a
+new policy file, omit its base input and the corresponding `git show` line.
+
+With `mode: warn`, newly granted permissions without an exact approval show
+up as warnings. Set `mode: strict` to make them fail the check. Missing scope
+permissions for exact approvals fail in both modes.
+
+Open the workflow run's **Summary** and download **handover-policy-report**
+from **Artifacts** to get `policy-report.json`. The artifact is available
+even when the policy check fails.
+[Warning-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684438323) ·
+[Strict-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684481721)
 
 ### Draft an approval file
 
