@@ -4,6 +4,26 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.13.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.13.0) · 2026-12-15
+
+- The reusable policy check exposes `exit-code`, the validator process's exit status, and `artifact-id`, the ID returned by the JSON report upload. A missing upload leaves `artifact-id` empty.
+- Integration checks verify successful and failed policy cases, including downloading each report by artifact ID and using distinct artifact names on reruns.
+
+Give the policy check an `id` such as `policy`. Later steps can read
+`${{ steps.policy.outputs.exit-code }}` and pass
+`${{ steps.policy.outputs.artifact-id }}` to the download action:
+
+```yaml
+- name: Download the policy report
+  if: ${{ !cancelled() && steps.policy.outputs.artifact-id != '' }}
+  uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+  with:
+    artifact-ids: ${{ steps.policy.outputs.artifact-id }}
+```
+
+The downloaded artifact contains `policy-report.json`. The condition lets
+the download run after a policy failure when the report was uploaded.
+
 ## [v1.12.1](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.12.1) · 2026-12-15
 
 - Report deeply nested or invalid Unicode policy JSON as invalid input instead of crashing.
