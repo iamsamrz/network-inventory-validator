@@ -115,9 +115,16 @@ def unique_json_object(pairs: list) -> dict:
     return result
 
 
-def read_expected_changes(path: Path) -> dict:
+def read_policy_json(path: Path):
     with path.open(encoding="utf-8-sig") as source:
-        approved = json.load(source, object_pairs_hook=unique_json_object)
+        try:
+            return json.load(source, object_pairs_hook=unique_json_object)
+        except RecursionError:
+            raise ValueError("policy JSON is nested too deeply") from None
+
+
+def read_expected_changes(path: Path) -> dict:
+    approved = read_policy_json(path)
     if not isinstance(approved, dict) or approved.keys() != CHANGE_FIELDS.keys():
         raise ValueError("expected an object with added, removed, and owner_changed arrays")
 
@@ -134,6 +141,7 @@ def read_expected_changes(path: Path) -> dict:
                 raise ValueError(f"{location} fields must be nonempty strings")
             for field in entry:
                 entry[field] = entry[field].strip()
+                entry[field].encode("utf-8")
             site = entry["site_id"]
             if site in seen:
                 raise ValueError(f"site ID {site!r} has multiple approved changes")
@@ -161,11 +169,11 @@ def check_expected_changes(changes: dict, approved: dict) -> dict:
 
 
 def read_approval_scope(path: Path) -> dict[str, set[str]]:
-    with path.open(encoding="utf-8-sig") as source:
-        scope = json.load(source, object_pairs_hook=unique_json_object)
+    scope = read_policy_json(path)
     if not isinstance(scope, dict):
         raise ValueError("expected an object mapping site IDs to arrays of allowed change types")
     for site, kinds in scope.items():
+        site.encode("utf-8")
         if not site or site != site.strip():
             raise ValueError("site IDs must be nonempty and have no surrounding whitespace")
         if not isinstance(kinds, list) or any(

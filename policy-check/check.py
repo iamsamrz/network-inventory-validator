@@ -50,11 +50,17 @@ def main():
     parser.add_argument("--base-scope", type=Path)
     parser.add_argument("--proposed-approvals", type=Path, required=True)
     parser.add_argument("--proposed-scope", type=Path, required=True)
-    parser.add_argument("--mode", choices=("warn", "strict"), default="warn")
+    parser.add_argument("--mode", default="warn", help="warn or strict")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     strict_scope = args.mode == "strict"
     report = {"mode": args.mode, "changes": {}, "issues": []}
+    if args.mode not in ("warn", "strict"):
+        issue = f"Invalid policy check mode {args.mode!r}; expected warn or strict."
+        report["issues"].append(issue)
+        print(issue, file=sys.stderr)
+        summary = ["## Invalid policy check configuration", "", markdown_cell(issue)]
+        return write_results(args.report, report, summary, 2)
     mode = "Strict" if strict_scope else "Warn"
     summary = ["## Handover policy changes", "", f"Scope mode: **{mode}**", ""]
     policies = (
@@ -81,9 +87,10 @@ def main():
         summary.extend([f"### {title}", ""])
         try:
             previous = validate(base_path) if base_path is not None else {}
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
             summary.append("The base policy is invalid, so a change summary is unavailable.")
             report["changes"][key] = None
+            report.setdefault("base_issues", {})[key] = str(error)
         else:
             base_policies[key] = previous
             before, after = rows(previous), rows(proposed)
@@ -138,6 +145,7 @@ def main():
                 summary.append(f"| {markdown_cell(site)} | {markdown_cell(kind)} |")
     else:
         summary.extend(["", "Least-privilege comparison skipped because the base scope is invalid."])
+        report["least_privilege_evaluated"] = False
 
     report["missing_permissions"] = [
         {"site_id": site, "change_type": kind} for site, kind in mismatches
