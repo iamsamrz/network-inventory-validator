@@ -54,7 +54,7 @@ runs:
 
     - name: Upload the policy report
       id: upload
-      if: ${{ !cancelled() && steps.policy.outputs.report != '' }}
+      if: ${{ !cancelled() && steps.policy.outputs.report != '' && steps.policy.outputs.exit-code != '2' }}
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
       with:
         name: ${{ inputs.artifact-name }}
