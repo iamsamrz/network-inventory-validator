@@ -4,6 +4,7 @@ on: [push, pull_request]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   policy-action:
@@ -55,20 +56,28 @@ jobs:
           proposed-scope: ${{ runner.temp }}/policy-fixtures/proposed-scope.json
           mode: ${{ matrix.case.mode }}
           artifact-name: handover-policy-report-${{ matrix.case.name }}-attempt-${{ github.run_attempt }}
-      - name: Require the uploaded report ID
+      - name: Download the uploaded JSON report
         shell: bash
         env:
           ARTIFACT_ID: ${{ steps.policy.outputs.artifact-id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::The policy check did not upload a report artifact."
             exit 1
           fi
-      - name: Download the uploaded JSON report
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          artifact-ids: ${{ steps.policy.outputs.artifact-id }}
-          path: ${{ runner.temp }}/policy-result
+          result_dir="$RUNNER_TEMP/policy-result"
+          mkdir -p "$result_dir"
+          for delay in 0 2 4 8; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$result_dir/report.zip" &&
+               unzip -p "$result_dir/report.zip" policy-report.json > "$result_dir/policy-report.json" &&
+               [[ -s "$result_dir/policy-report.json" ]]; then
+              exit 0
+            fi
+          done
+          echo "::error::Could not download policy-report.json from artifact $ARTIFACT_ID after four attempts."
+          exit 1
       - name: Verify the exit code and report
         shell: bash
         env:
