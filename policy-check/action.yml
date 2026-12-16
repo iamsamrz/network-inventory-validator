@@ -20,6 +20,9 @@ inputs:
     description: Artifact name for the JSON report.
     default: handover-policy-report
 outputs:
+  artifact-id:
+    description: ID of the uploaded JSON policy report.
+    value: ${{ steps.upload.outputs.artifact-id }}
   exit-code:
     description: Exit code returned by the policy checker.
     value: ${{ steps.policy.outputs.exit-code }}
@@ -50,6 +53,7 @@ runs:
         exit "$result"
 
     - name: Upload the policy report
+      id: upload
       if: ${{ !cancelled() && steps.policy.outputs.report != '' }}
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
       with:
