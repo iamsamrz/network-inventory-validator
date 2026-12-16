@@ -46,7 +46,9 @@ runs:
           --proposed-approvals="$PROPOSED_APPROVALS" --proposed-scope="$PROPOSED_SCOPE" \
           --mode="$SCOPE_MODE" --report="$report" || result=$?
         if [[ -s "$report" ]]; then printf 'report=%s\n' "$report" >> "$GITHUB_OUTPUT"; fi
-        printf 'exit-code=%s\n' "$result" >> "$GITHUB_OUTPUT"
+        reported_result="$result"
+        if [[ "$result" == 2 ]]; then reported_result=3; fi
+        printf 'exit-code=%s\n' "$reported_result" >> "$GITHUB_OUTPUT"
         exit "$result"
 
     - name: Upload the policy report
