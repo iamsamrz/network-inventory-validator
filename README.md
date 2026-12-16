@@ -147,6 +147,14 @@ warning, and the check passes. Omitting `owner_changed` for the approved
 transfer still fails the **Policy consistency** check, as shown in the
 missing-scope example above.
 
+To enforce **strict scope** for a policy-only PR, apply the
+`strict-handover-scope` label. To opt in for all policy-only PRs, set the
+repository Actions variable `HANDOVER_STRICT_SCOPE` to `true`. Warning
+mode is the default. The same extra `removed` permission for `demo-02`
+[passes in warning mode](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49680894820)
+and [fails in strict mode](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49680953309).
+An exact approval that lacks a matching scope permission fails in either mode.
+
 Review and merge the policy-only PR first. Then open or update the inventory
 PR against the updated base branch and apply the `base-approved-handover` label.
 The base-approved job skips PRs without the label.
