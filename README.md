@@ -193,13 +193,25 @@ jobs:
           git show "$BASE_SHA:inventory/expected-changes.json" > "$RUNNER_TEMP/base-policy/approvals.json"
           git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
       - name: Check handover policy
-        uses: iamsamrz/network-inventory-validator/policy-check@65a6ed4c765d2d612bc15504cffe3eba7460c7b7 # v1.12.1
+        id: policy
+        uses: iamsamrz/network-inventory-validator/policy-check@c8b39a9cdf56705a8194c86a8e6ae9eef087e92c # v1.13.0
         with:
           base-approvals: ${{ runner.temp }}/base-policy/approvals.json
           base-scope: ${{ runner.temp }}/base-policy/scope.json
           proposed-approvals: inventory/expected-changes.json
           proposed-scope: inventory/approval-scope.json
           mode: warn
+      - name: Show the policy exit code
+        if: ${{ !cancelled() && steps.policy.outputs.exit-code != '' }}
+        env:
+          POLICY_EXIT_CODE: ${{ steps.policy.outputs.exit-code }}
+        run: printf 'Policy exit code is %s\n' "$POLICY_EXIT_CODE"
+      - name: Download the policy report
+        if: ${{ !cancelled() && steps.policy.outputs.artifact-id != '' }}
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ steps.policy.outputs.artifact-id }}
+          path: policy-report
 ```
 
 This example assumes both policies already exist on the base branch. For a
@@ -209,9 +221,14 @@ With `mode: warn`, newly granted permissions without an exact approval show
 up as warnings. Set `mode: strict` to make them fail the check. Missing scope
 permissions for exact approvals fail in both modes.
 
-Open the workflow run's **Summary** and download **handover-policy-report**
-from **Artifacts** to get `policy-report.json`. The artifact is available
-even when the policy check fails.
+The following steps print `exit-code` and download the uploaded report
+by `artifact-id` to `policy-report/policy-report.json`. They can run after
+a policy failure while the policy step retains its original result.
+You can also download **handover-policy-report** from the run's **Artifacts**.
+
+The [verified v1.13.0 starter run](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49695111676)
+used both outputs to confirm a strict-mode pass and download the
+`demo-02` removal report.
 [Warning-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684438323) ·
 [Strict-mode example](https://github.com/iamsamrz/inventory-handover-starter/actions/runs/49684481721)
 
