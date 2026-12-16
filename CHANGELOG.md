@@ -4,6 +4,39 @@
 
 <!-- Add user-facing changes here. -->
 
+## [v1.12.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.12.0) · 2026-12-15
+
+- Add a reusable policy check action that validates approval and scope files, summarizes changes from the pull request base, and uploads `policy-report.json`.
+- Choose `warn` to flag newly granted permissions without an exact approval or `strict` to fail the check. Missing scope permissions for exact approvals fail in either mode.
+
+### GitHub Actions example
+
+Add these steps to a job that has checked out the PR with `fetch-depth: 0`.
+This example assumes both policies already exist on the base commit. For a brand-new policy, omit the corresponding base input.
+
+```yaml
+- name: Read policies from the PR base
+  env:
+    BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  run: |
+    mkdir -p "$RUNNER_TEMP/base-policy"
+    git show "$BASE_SHA:inventory/expected-changes.json" > "$RUNNER_TEMP/base-policy/approvals.json"
+    git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
+
+- name: Check handover policy
+  uses: iamsamrz/network-inventory-validator/policy-check@v1.12.0
+  with:
+    base-approvals: ${{ runner.temp }}/base-policy/approvals.json
+    base-scope: ${{ runner.temp }}/base-policy/scope.json
+    proposed-approvals: inventory/expected-changes.json
+    proposed-scope: inventory/approval-scope.json
+    mode: warn
+```
+
+Set `mode: strict` to reject extra permissions. Download the
+`handover-policy-report` artifact from the run summary to get
+`policy-report.json`, including on a policy failure.
+
 ## [v1.11.0](https://github.com/iamsamrz/network-inventory-validator/releases/tag/v1.11.0) · 2026-12-15
 
 - Add optional approval scope by site ID and change type with the CLI flag `--approval-scope FILE` and the GitHub Action input `approval-scope`.
