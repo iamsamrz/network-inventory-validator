@@ -1,0 +1,53 @@
+name: Handover policy check
+description: Validate approval policy changes and summarize scope permissions.
+inputs:
+  base-approvals:
+    description: Base approval JSON path. Omit for a new policy.
+    required: false
+  base-scope:
+    description: Base scope JSON path. Omit for a new policy.
+    required: false
+  proposed-approvals:
+    description: Proposed approval JSON path.
+    required: true
+  proposed-scope:
+    description: Proposed scope JSON path.
+    required: true
+  mode:
+    description: warn reports extra permissions, strict rejects them.
+    default: warn
+  artifact-name:
+    description: Artifact name for the JSON report.
+    default: handover-policy-report
+runs:
+  using: composite
+  steps:
+    - name: Validate and summarize approval policy
+      id: policy
+      shell: bash
+      env:
+        ACTION_DIR: ${{ github.action_path }}
+        BASE_APPROVALS: ${{ inputs.base-approvals }}
+        BASE_SCOPE: ${{ inputs.base-scope }}
+        PROPOSED_APPROVALS: ${{ inputs.proposed-approvals }}
+        PROPOSED_SCOPE: ${{ inputs.proposed-scope }}
+        SCOPE_MODE: ${{ inputs.mode }}
+      run: |
+        report="$(mktemp -d "$RUNNER_TEMP/handover-policy.XXXXXX")/policy-report.json"
+        args=()
+        if [[ -n "$BASE_APPROVALS" ]]; then args+=(--base-approvals="$BASE_APPROVALS"); fi
+        if [[ -n "$BASE_SCOPE" ]]; then args+=(--base-scope="$BASE_SCOPE"); fi
+        result=0
+        python3 -I "$ACTION_DIR/check.py" "${args[@]}" \
+          --proposed-approvals="$PROPOSED_APPROVALS" --proposed-scope="$PROPOSED_SCOPE" \
+          --mode="$SCOPE_MODE" --report="$report" || result=$?
+        if [[ -s "$report" ]]; then printf 'report=%s\n' "$report" >> "$GITHUB_OUTPUT"; fi
+        exit "$result"
+
+    - name: Upload the policy report
+      if: ${{ !cancelled() && steps.policy.outputs.report != '' }}
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.policy.outputs.report }}
+        if-no-files-found: error
